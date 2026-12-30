@@ -12,6 +12,7 @@ export class World {
     const mk = (n) => new THREE.Vector3(...this.L.markers[n]);
     this.props = {};
     if (A.props) A.props.scene.traverse((o) => { if (o.isMesh) this.props[o.name] = o; });
+    if (A.hero) A.hero.scene.traverse((o) => { if (o.isMesh) this.props[o.name] = o; });          // the hero rocks
     this.glows = [];           // {pos, radius, color, base, amp, phase, react}
     this.reactors = [];        // things that answer a passing wavefront
     this.instanced = [];

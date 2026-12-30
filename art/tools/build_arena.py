@@ -135,9 +135,18 @@ for o in dst.objects:
 # ---- export -----------------------------------------------------------------
 index, blob, tot = {}, bytearray(), 0
 enc = lambda c: round(255 * clamp(c) ** (1 / 2.2))                     # the flat modes light in display space
+# pieces sculpted by hand in Blender replace the stand-ins above
+HAND = os.path.join(OUT, "arena_rocks.glb")
+if os.path.exists(HAND):
+    had = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=HAND); bpy.ops.object.select_all(action='SELECT')
+    for ob in [o for o in bpy.data.objects if o not in had and o.type == 'MESH']:
+        nm = ob.name.split(".")[0]; old = next((o for o in lib.objects if o.name.split(".")[0] == nm), None)
+        ob.data.transform(ob.matrix_world); ob.matrix_world = Matrix(); ob["hand"] = 1
+        if old: bpy.data.objects.remove(old)
+        lib.objects.link(ob); ob.name = nm; print("hand made", nm)
 for ob in sorted(lib.objects, key=lambda o: o.name):
     me = ob.data; me.calc_loop_triangles(); ca = me.color_attributes.get("Col") or me.color_attributes[0]; corner = ca.domain == 'CORNER'
-    own = ob.name.startswith(("block", "cliff", "boulder", "spire", "icicle", "ice"))
+    own = not ob.get('hand') and ob.name.startswith(("block", "cliff", "boulder", "spire", "icicle", "ice"))
     nrm = me.corner_normals; start = len(blob); n = 0
     for t in me.loop_triangles:
         for li, vi in zip(t.loops, t.vertices):

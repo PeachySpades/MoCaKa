@@ -63,7 +63,7 @@ document.body.classList.toggle('coarse', isTouch);
 // ---------------------------------------------------------------------------
 async function load() {
   const loader = new GLTFLoader();
-  const files = ['layout.json', 'scatter.json', 'cave_sdf.bin', 'cave_light.bin', 'cave.glb', 'moka.glb', 'props.glb', 'creatures.glb'];
+  const files = ['layout.json', 'scatter.json', 'cave_sdf.bin', 'cave_light.bin', 'cave.glb', 'moka.glb', 'props.glb', 'hero.glb', 'creatures.glb'];
   let done = 0;
   const tick = (name) => { done++; ui.loading(done / files.length, name); };
   const get = async (f, kind) => {
@@ -76,9 +76,9 @@ async function load() {
     (e) => { tick(f); optional ? res(null) : rej(e); }));
   const layout = await get('layout.json', 'json');
   const scatter = await get('scatter.json', 'json').catch(() => { tick('scatter.json'); return null; });
-  const [litBuf, sdfBuf, cave, moka, props, creatures] = await Promise.all([get('cave_light.bin'),
-    get('cave_sdf.bin'), gltf('cave.glb'), gltf('moka.glb', true), gltf('props.glb', true), gltf('creatures.glb', true)]);
-  return { layout, scatter, litBuf, sdfBuf, cave, moka, props, creatures };
+  const [litBuf, sdfBuf, cave, moka, props, hero, creatures] = await Promise.all([get('cave_light.bin'),
+    get('cave_sdf.bin'), gltf('cave.glb'), gltf('moka.glb', true), gltf('props.glb', true), gltf('hero.glb', true), gltf('creatures.glb', true)]);
+  return { layout, scatter, litBuf, sdfBuf, cave, moka, props, hero, creatures };
 }
 
 async function boot() {

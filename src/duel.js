@@ -230,6 +230,7 @@
         accA: mixA(la.accA, lb.accA, k), accB: mixA(la.accB, lb.accB, k), mote: mixA(la.mote, lb.mote, k),
         hemi: [mixA(la.hemi[0], lb.hemi[0], k), mixA(la.hemi[1], lb.hemi[1], k)], lava: mixN(la.lava, lb.lava, k), ice: mixN(la.ice, lb.ice, k),
         vein: mixN(la.vein || 0, lb.vein || 0, k),
+        blend: [A.style || 'stone', B.style || 'stone', k],   // (the painted look's palettes)
         // (the floor's texture: an icy map's floor is ice whatever its blocks are)
         floorStyle: (k < 0.5 ? la : lb).ice > 0.5 ? 'ice' : (k < 0.5 ? A : B).style || 'stone',
       } : null,

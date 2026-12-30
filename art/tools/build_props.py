@@ -215,7 +215,7 @@ for o in dst.objects:
 from mathutils.kdtree import KDTree
 kd = KDTree(len(vs)); [kd.insert(v, i) for i, v in enumerate(vs)]; kd.balance()
 def lit(p): q = kd.find_n(p, 4); return sum(lum[i] for _, i, _ in q) / 4       # how much of the painted light lands here
-SHADE_OK = ("stalactite", "stalagmite", "boulder", "root", "crystal", "rubble", "slab")
+SHADE_OK = ("stalactite", "stalagmite", "boulder", "root", "crystal", "rubble", "slab", "hero")
 bvh = BVHTree.FromPolygons(vs, fs); print("cave bvh", len(fs))
 C = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1))); Ci = C.inverted()
 inst, glows, solids, placed = {}, [], [], []
@@ -262,6 +262,25 @@ def scatter(space, names, count, kind, scale, gap, align=.5, sink=.1, cb=None, k
         if cb: cb(p, n, s, nm)
     print("scatter", space, names, ok)
 off = lambda k: (lambda p, n, s, nm: k(p + n * .9 * s, s, nm))
+# hero rocks, sculpted by hand in Blender (hero_rocks.blend): the few big shapes the eye rests on
+hero_lib = bpy.data.collections.new("HeroRocks"); sc.collection.children.link(hero_lib)
+with bpy.data.libraries.load(os.path.join(BLEND_DIR, "hero_rocks.blend"), link=False) as (src, dst): dst.objects = [n for n in src.objects if n.startswith("hero_")]
+for o in dst.objects: hero_lib.objects.link(o)
+def off_route(p, r=5.5):
+    best = 1e9
+    for a, b in zip(L.GUIDE[:-1], L.GUIDE[1:]):
+        a, b = Vector(a), Vector(b); d = b - a; t = max(0, min(1, (p - a).dot(d) / d.length_squared)); best = min(best, (p - a - d * t).length)
+    return best > r
+up_ = lambda h, r: (lambda p, n, s, nm: solid(p + Vector((0, 0, r * s * .5)), p + Vector((0, 0, h * s)), r * s))
+scatter("great_hollow", ["hero_ledges"], 6, "floor", (.8, 1.25), 9, 0, .12, up_(3.0, 2.1), keep=lambda p: off_route(p, 7) and abs(p.y) > 13)
+scatter("great_hollow", ["hero_fin"], 5, "floor", (.8, 1.5), 9, .15, .12, up_(4.0, 1.0), keep=off_route)
+scatter("great_hollow", ["hero_drip"], 7, "ceil", (.8, 1.5), 8, 0, .10, lambda p, n, s, nm: solid(p, p - Vector((0, 0, 4.6 * s)), 1.0 * s), keep=off_route)
+scatter("great_hollow", ["hero_shore"], 7, "floor", (.8, 1.2), 6, .1, .05, keep=lambda p: p.z < -12.5)
+scatter("great_hollow", ["hero_boulder"], 12, "floor", (.6, 1.5), 4, .3, .10, up_(.7, .9), keep=lambda p: off_route(p, 4))
+scatter("fungal_garden", ["hero_ledges", "hero_fin"], 3, "floor", (.6, .85), 8, 0, .12, up_(2.6, 1.6), keep=lambda p: off_route(p, 4))
+for x, y, s, a in ((81, 25.5, 1.0, .15), (103, 25.5, 1.15, -.2)):
+    h = ray((x, y, 2), (0, 0, 1))
+    if h: put("hero_curtain", h[0] + Vector((0, 0, .7 * s)), (0, 0, 1), s, a); [solid(h[0] + Vector((k * 2.2 * s, 0, 0)), h[0] + Vector((k * 1.8 * s, 0, -6.5 * s)), .8 * s) for k in (-1, 0, 1)]
 painted_props.dress_big(scatter, glow, solid, rnd)
 # Glowcap Garden
 def big(p, n, s, nm):

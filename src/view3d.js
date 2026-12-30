@@ -462,6 +462,7 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     sun = new T.DirectionalLight(0xd8dcff, 1.25);
     sun.position.set(-0.5, 1, 0.55);
     scene.add(hemi, sun);
+    if (P3) P3.loadKit();
 
     // the beams and rings of sound glow, so they add light instead of covering things
     const glowMat = (opts = {}) => new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, ...opts });
@@ -549,6 +550,159 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     floor.instanceMatrix.needsUpdate = true;
     buildDecor(arena.w, arena.h);
     lastTiles = n;
+  }
+
+  // ---- The painted arena (src/painted.js + the Blender kit) -----------------------
+  // Same rules as below: rock inside the cave appears only where it has been heard,
+  // the border always shows, and floor, light and scenery never hint at hidden walls.
+  const P3 = window.EchoPaint || null;
+  let painted = null, frame = null, lightData = null, lightRaw = null, lightTex = null;
+  const LEAFY = /^(bush|tree|fern|grass|vines)/, PROPS = /^(pillar|toadstool|lantern|crystals)/, ICY = /^ice_/;
+  const BLOCKS = { stone: ['block_a', 'block_b', 'block_c'], sky: ['block_a', 'block_b', 'block_c'], lava: ['basalt_a', 'basalt_b', 'block_b'], grotto: ['ice_a', 'ice_b'], moss: ['bush_a', 'bush', 'bush_gold'] };
+  const palOf = (style) => (style === 'crystal' || style === 'ice' ? 'grotto' : BLOCKS[style] ? style : 'stone');
+  const kitMats = {};
+  const matFor = (name) => { const k = LEAFY.test(name) ? 'leaf' : ICY.test(name) ? 'ice' : PROPS.test(name) ? 'prop' : 'rock'; return (kitMats[k] = kitMats[k] || P3.kitMaterial(k)); };
+  const have = (list) => { const l = list.filter((n) => P3.kit[n]); return l.length ? l : ['block_a']; };
+  function paintedArena(arena) {
+    const n = arena.w * arena.h;
+    if (painted && painted.w === arena.w && painted.h === arena.h) return painted;
+    if (painted) { scene.remove(painted.g); painted.g.traverse((o) => o.isInstancedMesh && o.dispose()); lightTex.dispose(); }
+    const g = new T.Group(), dyn = {};
+    for (const name of new Set(Object.values(BLOCKS).flatMap(have))) {
+      const m = instanced(P3.kit[name], matFor(name), n);
+      m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.instanceColor.setUsage(T.DynamicDrawUsage); m.count = 0; m.visible = false;
+      g.add(m); dyn[name] = m;
+    }
+    lightData = new Uint8Array(n * 4); lightRaw = new Float32Array(n * 4);
+    lightTex = new T.DataTexture(lightData, arena.w, arena.h, T.RGBAFormat); lightTex.magFilter = lightTex.minFilter = T.LinearFilter; lightTex.needsUpdate = true;
+    P3.U.tLight.value = lightTex; P3.U.tBrush.value = P3.brush(); P3.U.uSize.value.set(arena.w, arena.h);
+    const fl = new T.Mesh(new T.PlaneGeometry(arena.w, arena.h).rotateX(-Math.PI / 2).translate(arena.w / 2, 0, arena.h / 2), P3.floorMaterial(false));
+    const around = new T.Mesh(new T.PlaneGeometry(arena.w + 60, arena.h + 50).rotateX(-Math.PI / 2).translate(arena.w / 2, -0.05, arena.h / 2), P3.floorMaterial(true));
+    const sky = new T.Mesh(new T.PlaneGeometry(220, 160).rotateX(-Math.PI / 2).translate(arena.w / 2, -16, arena.h / 2), P3.cloudMaterial());
+    g.add(fl, around, sky); scene.add(g);
+    return (painted = { g, dyn, fl, around, sky, w: arena.w, h: arena.h, sets: {} });
+  }
+  // border rock and scenery for one kind of cave, laid once
+  function paintedSet(style) {
+    const A = painted; if (A.sets[style]) return A.sets[style];
+    const { w, h } = A, rnd = rng(style.length * 977 + 41), list = {}, g = new T.Group(), pick = (l) => l[Math.floor(rnd() * l.length)];
+    const e = new T.Euler(), q = new T.Quaternion(), p = new T.Vector3(), sc = new T.Vector3();
+    // out: 1 outside the arena (own light), 0 on the border or floor (takes echo light)
+    const put = (name, x, y, z, ry, sx, sy = sx, sz = sx, out = 1, rx = 0, rz = 0) => {
+      if (!P3.kit[name]) return;
+      (list[name] = list[name] || []).push([new T.Matrix4().compose(p.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), sc.set(sx, sy, sz)), rnd(), out]);
+    };
+    const turn = () => Math.floor(rnd() * 4) * Math.PI / 2, any = () => rnd() * 6.283, B = have(['block_a', 'block_b', 'block_c']), open = style === 'sky', ice = style === 'grotto', moss = style === 'moss', lava = style === 'lava';
+    // the border: low at the front so it never covers the play, a taller broken wall at the back
+    for (let x = 0; x < w; x++) for (let z = 0; z < h; z++) {
+      const back = z === 0, front = z === h - 1, side = x === 0 || x === w - 1; if (!back && !front && !side) continue;
+      const tall = back && !open, nm = tall ? pick(have(['cliff_a', 'cliff_b'])) : ice && rnd() < 0.28 ? pick(have(['ice_a', 'ice_b'])) : pick(B);
+      const lift = 0.5 + 0.5 * Math.sin(x * 0.55 + 1.3) * Math.cos(x * 0.21);
+      put(nm, x + 0.5, 0, z + 0.5, turn(), tall ? 1.05 : 1.02, tall ? 0.75 + 0.75 * lift : front ? 0.86 + 0.12 * rnd() : 0.95 + 0.3 * rnd(), tall ? 1.05 : 1.02, 0);
+      if (moss && rnd() < 0.5) put(pick(['fern', 'grass', 'bush']), x + 0.5, back ? 1.05 : 0.86, z + 0.5, any(), 0.45 + 0.35 * rnd(), undefined, undefined, 0);
+      if (style === 'stone' && rnd() < 0.18) put(pick(['fern', 'grass']), x + 0.5, back ? 1.0 : 0.88, z + 0.5, any(), 0.5 + 0.3 * rnd(), undefined, undefined, 0);
+      if (ice && back && rnd() < 0.30) put('icicle', x + 0.2 + 0.6 * rnd(), 0.6, z + 1.02, any(), 0.7, 0.5 + 0.7 * rnd(), 0.7, 0);
+      if ((moss || (style === 'stone' && rnd() < 0.35)) && back && rnd() < 0.42) put('vines', x + 0.5, 1.55 + 0.3 * rnd(), z + 1.06, 0, 0.7, 0.55 + 0.3 * rnd(), 0.7, 0);
+    }
+    // small things on the floor, on any tile alike (so they say nothing about the walls)
+    if (!open && !lava) for (let z = 1; z < h - 1; z++) for (let x = 1; x < w - 1; x++) {
+      const patch = Math.sin(x * 0.45 + 2) * Math.cos(z * 0.62) + 0.5 * Math.sin(x * 0.21 - z * 0.33), r = rnd(), px = x + 0.15 + 0.7 * rnd(), pz = z + 0.15 + 0.7 * rnd();
+      if (moss && r < 0.16 + 0.34 * Math.max(0, patch)) put(rnd() < 0.8 ? 'grass' : 'fern', px, 0, pz, any(), 0.34 + 0.2 * rnd(), undefined, undefined, 0);
+      else if (style === 'stone' && patch > 0.55 && r < 0.45) put('grass', px, 0, pz, any(), 0.3 + 0.2 * rnd(), undefined, undefined, 0);
+      else if (r > 0.93) put(ice ? pick(have(['ice_a', 'ice_b'])) : 'boulder', px, -0.03, pz, any(), 0.14 + 0.13 * rnd(), 0.10 + 0.08 * rnd(), 0.14 + 0.12 * rnd(), 0);
+    }
+    if (open) {
+      // Open Sky: drifting islands far below, some with a tree
+      for (let k = 0; k < 26; k++) {
+        const x = -12 + rnd() * (w + 24), z = -12 + rnd() * (h + 22), y = -3.5 - rnd() * 8, s = 1.6 + rnd() * 2.6;
+        put(pick(B), x, y - s * 0.9, z, any(), s * 1.4, s, s * 1.2); put('spire_a', x, y - s * 0.4, z, any(), s * 1.3, s * 0.9, s * 1.3, 1, Math.PI);
+        if (k % 3 === 0) put('tree', x, y, z, any(), 0.32 * s); else put(pick(['bush', 'grass', 'bush_gold']), x, y + 0.1, z, any(), 0.45 * s);
+      }
+    } else {
+      const X = (f) => w * f;
+      // the back of the cave: three broken terraces stepping up into the haze
+      for (let row = 0; row < 4; row++) for (let x = -9 + row * 0.7; x < w + 9; x += 1.5 + 0.5 * row + rnd() * 0.8) {
+        const f = x / w, valley = Math.min(1, Math.abs(f - 0.5) * 5, Math.abs(f - 0.17) * 7 + 0.15, Math.abs(f - 0.83) * 7 + 0.15), s = 1.7 + 0.55 * row;
+        put(pick(have(['cliff_a', 'cliff_b', 'block_a', 'block_c'])), x, -0.1, -1.5 - row * 1.9 - rnd() * 0.7, any(), s, (1.0 + 0.95 * row + 0.8 * rnd()) * (0.45 + 0.55 * valley) * (row ? 1 : 0.8), s);
+      }
+      for (let k = 0; k < 26; k++) { const x = -8 + rnd() * (w + 16), z = -2 - rnd() * 6; put(pick(have(['spire_a', 'spire_b'])), x, 0, z, any(), 1.2 + rnd() * 1.6, 1.4 + rnd() * 2.0, 1.2 + rnd() * 1.6); }
+      // three places for the eye to rest: the middle of the back wall and its two corners
+      put('pillar', X(0.5) - 2.3, 0, -1.7, 0.2, 1.05); put(ice || lava ? 'pillar_broken' : 'pillar', X(0.5) + 2.3, 0, -1.9, 1.1, 1.05); put('pillar_broken', X(0.5) + 4.3, 0, -1.2, 2, 0.9); put('pillar_broken', X(0.5) - 4.4, 0, -1.3, 0.6, 0.8);
+      const glow = [[X(0.5) - 0.9, 1.5, -1.0, 1], [X(0.5) + 0.9, 1.5, -1.0, 1], [X(0.17), 1.5, -1.0, 0.8], [X(0.83), 1.5, -1.0, 0.8]];
+      for (const c of glow) put('lantern', c[0], 0, c[2], any(), 0.95);
+      for (const f of [0.17, 0.83]) {
+        if (moss) { put('tree', X(f) + 1.8, 0, -2.4, any(), 0.8); put('toadstool', X(f) - 1.4, 0, -0.9, any(), 0.75); put('toadstools', X(f) + 0.8, 0, -0.5, any(), 0.9); }
+        else if (ice) { for (let k = 0; k < 7; k++) put(pick(have(['ice_a', 'ice_b'])), X(f) + (rnd() - 0.5) * 5, -0.1, -1.4 - rnd() * 2.4, any(), 1.1 + rnd() * 1.1, 1.4 + rnd() * 2.2, 1.1 + rnd() * 1.1, 1, (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.3); }
+        else if (lava) for (let k = 0; k < 5; k++) put('spire_a', X(f) + (rnd() - 0.5) * 5, -0.1, -1.4 - rnd() * 2, any(), 1.2 + rnd(), 1.4 + rnd() * 1.6, 1.2 + rnd(), 1, 0, (rnd() - 0.5) * 0.4);
+        else { put('tree', X(f) + 2.0, 0, -2.6, any(), 0.62); put('crystals', X(f) - 1.8, 0, -1.2, any(), 1.1); put('toadstools', X(f) + 0.8, 0, -0.5, any(), 0.8); }
+      }
+      if (moss) for (let k = 0; k < 9; k++) put('tree', -6 + (w + 12) * (k + rnd() * 0.6) / 9, 0, -4.4 - rnd() * 2.4, any(), 0.7 + rnd() * 0.45);
+      // sides, and a dark low fringe in front that frames the picture
+      for (let k = 0; k < 44; k++) {
+        const left = k % 2, x = left ? -1 - rnd() * 6 : w + 1 + rnd() * 6, s = 1.2 + rnd() * 1.4; put(pick(have(['cliff_a', 'cliff_b', 'boulder', 'spire_b'])), x, -0.1, -1 + rnd() * (h + 5), any(), s, 0.7 + rnd() * 1.3, s);
+      }
+      for (let x = -6; x < w + 6; x += 0.9 + rnd() * 0.9) {
+        const z = h + 0.7 + rnd() * 2.6; put(pick(have(['boulder', 'boulder', 'block_b', 'spire_b'])), x, -0.25, z, any(), 1.0 + rnd() * 0.9, 0.45 + rnd() * 0.5, 1.0 + rnd() * 0.8);
+        if (moss || rnd() < (style === 'stone' ? 0.5 : 0)) put(pick(['fern', 'bush', 'grass']), x + 0.4, 0, h + 0.8 + rnd() * 1.6, any(), 0.7 + rnd() * 0.5);
+      }
+      // the lanterns' own warm light
+      const bb = new T.PlaneGeometry(1, 1); bb.rotateX(-PITCH);
+      const gl = instanced(bb, glowMatOf(), glow.length * 2); let j = 0;
+      for (const c of glow) for (const [sz, k] of [[1.5, 0.6], [6.5, 0.26]]) { gl.setMatrixAt(j, tmpM.makeScale(sz, sz, sz).setPosition(c[0], c[1], c[2] + 0.45)); gl.setColorAt(j++, tmpC.setRGB(1.0 * k * c[3], 0.62 * k * c[3], 0.32 * k * c[3])); }
+      g.add(gl);
+    }
+    for (const [name, l] of Object.entries(list)) {
+      const m = instanced(P3.kit[name], matFor(name), l.length);
+      l.forEach(([mx, tint, out], k) => { m.setMatrixAt(k, mx); m.setColorAt(k, tmpC.setRGB(1, tint, out)); });
+      g.add(m);
+    }
+    A.g.add(g); return (A.sets[style] = g);
+  }
+  const pQ = T ? new T.Quaternion() : null, pE = T ? new T.Euler() : null, pP = T ? new T.Vector3() : null, pS = T ? new T.Vector3() : null;
+  function paintTiles(v, th, style, open, lavaAmt, lavaLit) {
+    const { arena, lit, litBy, tileGlow, near, clock } = v, A = paintedArena(arena), w = arena.w, h = arena.h, U = P3.U;
+    const [sa, sb, sk] = th?.blend || [style, style, 0];
+    P3.setPalette(open ? 'sky' : palOf(sa), open ? 'sky' : palOf(sb), sk);
+    const f = U.uFog.value; scene.background.setRGB(f.x * 0.8, f.y * 0.8, f.z * 0.8); scene.fog.color.setRGB(f.x, f.y, f.z);
+    const set = open ? 'sky' : palOf(style); paintedSet(set);
+    for (const n in A.sets) A.sets[n].visible = n === set;
+    A.fl.visible = !open && lavaAmt < 0.99; A.around.visible = !open; A.sky.visible = open;
+    U.uTime.value = clock; U.uIce.value = th ? th.ice : 0; U.uLava.value = lavaAmt;
+    const wood = have(BLOCKS[set]), cnt = {}; for (const n in A.dyn) cnt[n] = 0;
+    for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
+      const k = ty * w + tx, solid = arena.grid[k] === 1, border = tx === 0 || ty === 0 || tx === w - 1 || ty === h - 1, L = lit[k];
+      let a = Math.max(L, solid && !border ? lavaLit : 0), pool = 0;
+      for (let j = 0; j < near.length; j++) {
+        const d = Math.hypot(tx + 0.5 - near[j].x, ty + 0.5 - near[j].y);
+        a = Math.max(a, Math.max(0, Math.min(1, 1 - (d - 0.7) / 1.4)) * 0.65); pool = Math.max(pool, Math.max(0, 1 - d / 4.2));
+      }
+      a = Math.max(a, tileGlow[k] * 0.5);
+      // light on this tile, the same for floor and rock: warm, washed with the colour of whoever called
+      const I = Math.max(L * 0.95, pool * pool * 0.55), by = L > 0.05 ? v.batRgb[litBy[k]] : null, e = by ? 0.6 * Math.min(1, L * 1.4) : 0;
+      lightRaw[k * 4] = I * (1.0 + ((by ? by[0] : 1) - 1.0) * e); lightRaw[k * 4 + 1] = I * (0.92 + ((by ? by[1] : 1) - 0.92) * e); lightRaw[k * 4 + 2] = I * (0.80 + ((by ? by[2] : 1) - 0.80) * e);
+      const show = solid && !border && a > 0.02;
+      lightRaw[k * 4 + 3] = border ? 0.8 : show ? Math.min(1, a * 1.5) : 0;
+      wallTop[k] = border ? WALL_H : 0;
+      if (!show) continue;
+      const hsh = floorHash(k * 3), hs2 = floorHash(k * 5 + 1), name = wood[Math.floor(hsh * wood.length) % wood.length], m = A.dyn[name], leaf = set === 'moss';
+      // (a bush that just grew back swells up into place; plain rock rises as it is heard)
+      const grow = leaf ? 1 - 0.55 * tileGlow[k] : 1, top = leaf ? 1 : set === 'stone' || set === 'sky' ? 0.6 + 0.4 * Math.min(1, a * 1.6) : 1, sx = (leaf ? 0.62 + 0.1 * hs2 : ICY.test(name) ? 1.14 : 1.0) * grow;
+      wallTop[k] = top * WALL_H;
+      const j = cnt[name]++;
+      m.setMatrixAt(j, tmpM.compose(pP.set(tx + 0.5, leaf ? 0.12 : 0, ty + 0.5), pQ.setFromEuler(pE.set(0, Math.floor(hs2 * 4) * Math.PI / 2 + (leaf ? hsh * 1.5 : 0), 0)), pS.set(sx, top * grow * (leaf ? 0.92 : 1), sx)));
+      m.setColorAt(j, tmpC.setRGB(Math.min(1, a * 1.25), hs2, 0));
+    }
+    for (const n in A.dyn) { const m = A.dyn[n]; m.count = cnt[n]; m.visible = cnt[n] > 0; if (m.visible) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
+    // soften the light between tiles, so its edges fall off like paint
+    for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
+      const k = ty * w + tx, x0 = tx ? -1 : 0, x1 = tx < w - 1 ? 1 : 0, y0 = ty ? -w : 0, y1 = ty < h - 1 ? w : 0;
+      for (let c = 0; c < 3; c++) {
+        const R = (o) => lightRaw[(k + o) * 4 + c];
+        lightData[k * 4 + c] = Math.min(255, 255 * (R(0) * 0.36 + (R(x0) + R(x1) + R(y0) + R(y1)) * 0.12 + (R(x0 + y0) + R(x1 + y0) + R(x0 + y1) + R(x1 + y1)) * 0.04));
+      }
+      lightData[k * 4 + 3] = 255 * lightRaw[k * 4 + 3];
+    }
+    lightTex.needsUpdate = true;
   }
 
   // ---- Scenery outside the arena: crystals, mushrooms, rubble, floating motes ----
@@ -815,7 +969,9 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     const { arena, bats, lit, litBy, tileGlow, near, clock } = v;
     const dt = Math.max(0, Math.min(0.1, clock - lastClock)); lastClock = clock;
     if (canvas.style.display === 'none') canvas.style.display = '';
-    if (W !== v.W || H !== v.H) { W = v.W; H = v.H; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
+    const paint = !!(P3 && P3.kit); if (paint && !frame) { frame = new P3.Frame(renderer); W = 0; }
+    if (frame && frame.watch(v.H)) W = 0;
+    if (W !== v.W || H !== v.H) { W = v.W; H = v.H; if (frame) renderer.setPixelRatio(frame.ratio(H)); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
     if (lastTiles !== arena.w * arena.h) buildTiles(arena);
 
     const open = !!arena.def.open, th = v.theme || null;
@@ -838,15 +994,17 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     scene.background.setRGB(bg[0], bg[1], bg[2]);
     scene.fog.color.setRGB(bg[0], bg[1], bg[2]);
     buildSky(open);
-    decor.visible = !open;
+    decor.visible = !open && !paint;
     driftMotes(clock, !open);
+    if (painted) painted.g.visible = paint;
 
     // tiles: walls rise where sound has been. The border wall always shows faintly
     // so the arena reads as a room; walls inside stay hidden until heard or sensed.
     // The floor is laid everywhere, under walls too, so its glow gives nothing away.
     const w = arena.w, h = arena.h;
     if (wallTop.length !== w * h) wallTop = new Float32Array(w * h);
-    for (let ty = 0; ty < h; ty++) {
+    if (paint) { paintTiles(v, th, style, open, lavaAmt, lavaLit); for (const m of [walls, gems, bushes]) m.visible = false; }
+    else for (let ty = 0; ty < h; ty++) {
       for (let tx = 0; tx < w; tx++) {
         const k = ty * w + tx, solid = arena.grid[k] === 1;
         const border = tx === 0 || ty === 0 || tx === w - 1 || ty === h - 1;
@@ -926,8 +1084,8 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
         } else floor.setColorAt(k, tmpC.setRGB(0, 0, 0));
       }
     }
-    floor.visible = !open && lavaAmt < 0.99;
-    if (rocky) {
+    floor.visible = !open && lavaAmt < 0.99 && !paint;
+    if (rocky && !paint) {
       // inside corners: fill the corner of a lava tile that has rock on two sides (and across)
       const R = (x2, y2) => x2 > 0 && y2 > 0 && x2 < w - 1 && y2 < h - 1 && arena.grid[y2 * w + x2] === 1;
       const fm = rocks[16];
@@ -1096,7 +1254,16 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     camera.updateMatrixWorld();
     // duel.js draws its special-power effects (walls, fireballs, twisters, ice) into the scene
     if (v.extra) { try { v.extra(T, scene, dt); } catch (e) { console.warn('duel 3D effects', e); } }
-    renderer.render(scene, camera);
+    if (paint) {
+      // the painted frame; bats you can see keep their fine detail
+      const see = [];
+      batRigs.forEach((rig) => {
+        if (!rig.g.visible || see.length >= 8) return;
+        tmpV.copy(rig.g.position); const d = tmpV.distanceTo(camera.position); tmpV.project(camera);
+        see.push({ x: (tmpV.x + 1) / 2, y: (tmpV.y + 1) / 2, r: 0.62 * rig.g.scale.x / (2 * Math.tan((FOV * Math.PI) / 360) * d) });
+      });
+      frame.render(scene, camera, see);
+    } else renderer.render(scene, camera);
     return true;
   }
 
