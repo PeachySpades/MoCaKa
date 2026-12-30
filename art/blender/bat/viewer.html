@@ -20,8 +20,15 @@ const cols = 3, rows = Math.ceil(clips.length / cols), cw = W / cols, ch = H / r
 const cam = new THREE.PerspectiveCamera(30, cw / ch, 0.1, 50); cam.position.set(-1.6, 0.6, 3.6); cam.lookAt(0, 0.05, 0);
 r.setScissorTest(true); const stats = { clips: gltf.animations.length, names: gltf.animations.map(a => a.name) };
 const { clone } = await import('three/addons/utils/SkeletonUtils.js');
+// ?extras=crown,glasses,... : one accessory per cell, attached to the head joint in bind pose
+const extrasList = q.get('extras') ? q.get('extras').split(',') : null;
+const extras = extrasList ? await new GLTFLoader().loadAsync('../../../assets/moka/moka2_extras.glb') : null;
 clips.forEach(([name, t], i) => {
-  const m = clone(gltf.scene); const s = new THREE.Scene(); s.add(m); s.add(scene.children[0].clone(), scene.children[1].clone()); s.background = scene.background;
+  const m = clone(gltf.scene); const s = new THREE.Scene(); s.add(m);
+  if (extras && extrasList[i]) {
+    m.updateMatrixWorld(true); const head = m.getObjectByName('head'); const acc = extras.scene.getObjectByName(extrasList[i]);
+    if (head && acc) head.attach(acc.clone()); else stats['missing_extra_' + extrasList[i]] = true;
+  } s.add(scene.children[0].clone(), scene.children[1].clone()); s.background = scene.background;
   const mix = new THREE.AnimationMixer(m); const c = gltf.animations.find(a => a.name === name);
   if (c) { mix.clipAction(c).play(); mix.setTime(+t); } else stats['missing_' + name] = true;
   const x = (i % cols) * cw, y = H - (Math.floor(i / cols) + 1) * ch;
