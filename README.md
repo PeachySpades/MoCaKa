@@ -102,3 +102,9 @@ Voice chat (`src/voice.js`) sends its signalling (who has voice on, WebRTC offer
 The repo deploys as one Cloudflare Worker: it serves the game and gives each room code a Durable Object that relays messages between players. In the Cloudflare dashboard, go to Workers & Pages, choose Create, then Import a repository, and pick this repo (deploy command `npx wrangler deploy`). The game then lives at `https://mocaka.<your-subdomain>.workers.dev` and uses its own room server automatically. Copies hosted elsewhere use it once `ROOM_SERVER` in `src/net.js` is set to that address; `?relay=<address>` does the same for one visit. Locally, `npx wrangler dev` runs the whole thing.
 
 Online needs the game served from a real web address (for example Netlify or GitHub Pages); it does not work from a local file. To try it on one computer, open two tabs with `?net=local`, which connects tabs through the browser instead of the network.
+
+## Painted look for Battle, Explore, Cave Run and Co-op
+
+- `src/painted.js`: palettes, light texture, painted rock/floor materials and the brush pass. `src/view3d.js` uses it; if the kit can't load, the plain blocks are drawn.
+- `art/blender/arena_rocks.blend` (rock, ice, basalt, cliffs, bushes, sculpted by hand) exports to `assets/arena/arena_rocks.glb`. `art/tools/build_arena.py` packs it with plants and props into `assets/arena/kit.bin` + `kit.json`, the files the game loads. Re-run it after changing the glb.
+- The brush pass steps down by itself on slow devices. `?paint=0`, `1` or `2` pins it (2 is full).
