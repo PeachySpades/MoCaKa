@@ -7,6 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sculpt import *  # noqa
 from mathutils.bvhtree import BVHTree
 import hollow_layout as L
+import painted_props
 
 sc = reset_scene(); lib = bpy.data.collections.new("Props"); sc.collection.children.link(lib)
 STONE = vc_material("stone", .9); LIVING = vc_material("living", .6); CRYSTAL = vc_material("crystal", .12)
@@ -195,6 +196,8 @@ for s in (1, -1):
         P.f += [[c, ring[k], ring[(k + 1) % 10]] for k in range(10)]
 P.build(lib, LIVING)
 
+painted_props.build(lib, STONE, LIVING, sand)
+
 tot = 0
 for o in lib.objects: n = sum(len(p.vertices) - 2 for p in o.data.polygons); tot += n; print("prop", o.name, n, "tris")
 print("props total", len(lib.objects), tot)
@@ -228,7 +231,7 @@ def ray(o, d, far=90):
 def down(x, y, z): return ray((x, y, z), (0, 0, -1))
 dress = bpy.data.collections.new("Dressing"); sc.collection.children.link(dress)
 rnd = random.Random(21)
-def scatter(space, names, count, kind, scale, gap, align=.5, sink=.1, cb=None, keep=None):
+def scatter(space, names, count, kind, scale, gap, align=.5, sink=.1, cb=None, keep=None, flat=0):
     """kind: floor / ceil / wall"""
     c, r = L.CAVERNS[space][0], L.CAVERNS[space][1]; ok = 0
     for _ in range(count * 30):
@@ -242,6 +245,9 @@ def scatter(space, names, count, kind, scale, gap, align=.5, sink=.1, cb=None, k
         if space == "great_hollow" and kind == "floor" and p.z < -15.7: continue            # not under water
         if keep and not keep(p): continue
         s = rnd.uniform(*scale)
+        if flat:                                      # flat pieces only go where the rock really is flat
+            u = n.orthogonal().normalized(); v = n.cross(u)
+            if any(bvh.find_nearest(p + (u * a + v * b) * s * 1.1)[3] > flat for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))): continue
         if any((p - q).length < gap * (s + t) * .5 for q, t in placed): continue
         placed.append((p.copy(), s)); nm = rnd.choice(names)
         up = Vector((0, 0, 1 if kind == "floor" else -1)); z = n if kind == "wall" else up.lerp(n, align)
@@ -250,10 +256,11 @@ def scatter(space, names, count, kind, scale, gap, align=.5, sink=.1, cb=None, k
         if cb: cb(p, n, s, nm)
     print("scatter", space, names, ok)
 off = lambda k: (lambda p, n, s, nm: k(p + n * .9 * s, s, nm))
+painted_props.dress_big(scatter, glow, solid, rnd)
 # Glowcap Garden
 def big(p, n, s, nm):
     H = (4.2 if nm == "shroom_tall" else 2.2) * s; glow(p + Vector((0, 0, H * .82)), 8.5 * s + 2, (.13, .62, .56), .85, note=rnd.randint(0, 6)); solid(p, p + Vector((0, 0, H)), .32 * s)
-scatter("fungal_garden", ["shroom_tall", "shroom_tall", "shroom_wide"], 17, "floor", (.65, 1.75), 3.2, .15, .1, big)
+scatter("fungal_garden", ["shroom_tall", "shroom_tall", "shroom_wide"], 9, "floor", (.65, 1.75), 3.2, .15, .1, big)
 scatter("fungal_garden", ["shroom_small", "fern", "fern"], 80, "floor", (.7, 1.6), .9, .6, .02)
 scatter("fungal_garden", ["glowvine"], 26, "ceil", (.8, 1.7), 1.6, .1, 0)
 scatter("fungal_garden", ["root_a", "root_b", "stalactite_a"], 16, "ceil", (.8, 1.5), 2.4, .3, .05)
@@ -312,6 +319,7 @@ if ap:
 for i in range(7): on("slab", mx - 2.8 - i * 1.9, my + rnd.uniform(-.5, .5), rnd.uniform(.8, 1), math.pi / 2 + rnd.uniform(-.2, .2), None, (rnd.uniform(-.06, .06), rnd.uniform(-.06, .06), 1))
 for i in range(12): on(rnd.choice(("rubble", "slab")), mx + rnd.uniform(-13, 6), my + rnd.uniform(-10, 10), rnd.uniform(.5, 1), rnd.uniform(0, 6), None, (rnd.uniform(-.2, .2), rnd.uniform(-.2, .2), 1))
 for i in range(16): on(rnd.choice(("fern", "shroom_small")), mx + rnd.uniform(-12, 6), my + rnd.uniform(-9, 9), rnd.uniform(.6, 1.1), rnd.uniform(0, 6))
+painted_props.dress(put, ray, down, scatter, glow, solid, on, rnd, L.MARKERS)
 # older stones sunk in the garden and the pool shore
 on_g = down(56, -60, -24)
 for (x, y, nm, t) in ((57, -70, "pillar_broken", .2), (66, -57, "arch", .12), (50, -62, "rubble", 0)):

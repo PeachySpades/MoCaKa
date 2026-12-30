@@ -12,6 +12,7 @@ import { World } from './world.js';
 import { Creatures } from './creatures.js';
 import { SoundScape } from './audio.js';
 import { UI } from './ui.js';
+import { Painter, makeSection } from './paint.js';
 
 const ASSETS = 'assets/hollow/';
 const canvas = document.getElementById('view');
@@ -22,18 +23,31 @@ const store = {
   set(k, v) { try { localStorage.setItem('hollow-' + k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 let G = null; // the running game
 let quality = store.get('quality', isTouch ? 'low' : 'high');
+let scale = 1;            // drops on slow machines, see pace()
+const painter = new Painter(renderer);
 function applyQuality() {
-  if (G) G.world.viewH = innerHeight * Math.min(devicePixelRatio || 1, quality === 'high' ? 2 : 1.25);
-  const dpr = Math.min(devicePixelRatio || 1, quality === 'high' ? 2 : 1.25);
-  renderer.setPixelRatio(dpr);
-  renderer.setSize(innerWidth, innerHeight, false);
+  // the painted frame has a pixel budget: brush strokes don't need every pixel of a 4K screen
+  const budget = (quality === 'high' ? 1.75e6 : 0.72e6) * scale, area = innerWidth * innerHeight;
+  const k = Math.min(devicePixelRatio || 1, Math.sqrt(budget / area));
+  const w = Math.max(2, Math.round(innerWidth * k)), h = Math.max(2, Math.round(innerHeight * k));
+  renderer.setPixelRatio(1);
+  renderer.setSize(w, h, false);
+  painter.setSize(w, h, quality);
+  if (G) G.world.viewH = h;
+}
+// keep it smooth: if frames run long for a while, paint a smaller canvas
+let slow = 0, seen = 0;
+function pace(ms) {
+  if (document.hidden || ms > 400) return;
+  seen++; if (seen < 60) return;
+  slow += (ms > 26 ? 1 : ms < 19 ? -0.5 : 0); slow = Math.max(0, slow);
+  if (slow > 45 && scale > 0.4) { scale *= 0.78; slow = 0; seen = 0; applyQuality(); }
 }
 applyQuality();
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMapping = THREE.NoToneMapping;      // the painter does the tone curve and the grade
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
@@ -88,6 +102,7 @@ async function boot() {
     if (o.isMesh) { o.material = rockMat; o.frustumCulled = true; o.geometry.computeBoundingSphere(); }
   });
   scene.add(A.cave.scene);
+  const section = makeSection(); scene.add(section);
   const chunks = []; A.cave.scene.traverse((o) => { if (o.isMesh) chunks.push(o); });
 
   const echo = new EchoSystem();
@@ -103,7 +118,7 @@ async function boot() {
   rig.mode = store.get('view', 'third');
 
   const spawn = new THREE.Vector3(...A.layout.markers.spawn);
-  G = { A, chunks, field, echo, sound, world, bat, moka, creatures, rig, time: 0, hearts: 3, maxHearts: 3,
+  G = { A, chunks, section, field, echo, sound, world, bat, moka, creatures, rig, time: 0, hearts: 3, maxHearts: 3,
         spawn, roost: spawn.clone(), state: 'title', seeds: new Set(store.get('seeds', [])), found: new Set(),
         glyphs: new Set(), journal: new Set(), finished: false, ended: false, hitT: 0 };
   applyQuality();
@@ -184,14 +199,15 @@ let last = performance.now();
 const _v = new THREE.Vector3();
 function frame(now) {
   if (!manual) requestAnimationFrame(frame);
+  pace(now - last);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!G) return;
   tick(dt);
-  renderer.render(scene, camera);
+  painter.render(scene, camera);
 }
 // tests drive the game without waiting for the screen: ?manual, then __step(seconds)
 const manual = params.has('manual');
-window.__step = (secs, draw = true, dt = 1 / 60) => { for (let t = 0; t < secs; t += dt) tick(dt); if (draw) renderer.render(scene, camera); };
+window.__step = (secs, draw = true, dt = 1 / 60) => { for (let t = 0; t < secs; t += dt) tick(dt); if (draw) painter.render(scene, camera); };
 
 function tick(dt) {
   const title = G.state === 'title';
@@ -255,13 +271,14 @@ function tick(dt) {
   }
 
   echoUniforms.uMoka.value.set(bat.pos.x, bat.pos.y, bat.pos.z, 4.5);
-  moka.update(dt, bat, rig.mode, G.time);
+  moka.update(dt, bat, rig.mode, G.time, title ? 9 : rig.near);
   world.update(dt, G.time, bat, camera);
   creatures.update(dt, G.time, bat, (from, p) => hurt(from, p), G.state === 'play' && !paused);
   if (title && (G.titlePing = (G.titlePing ?? 1.2) - dt) <= 0) { G.titlePing = 6; echo.emit(bat.pos.clone().addScaledVector(bat.heading, 0.2), 'chirp', G.time); moka.play('squeak'); }
   if (!paused) discover();
   if (title) rig.showcase(bat, G.time, camera.aspect);
   else rig.update(paused ? 0.016 : dt, bat, G.time);
+  G.section.place(camera, echoUniforms.uCutOn.value > 0.5);
   world.updateGlows(camera.position);
   for (const c of G.chunks) c.visible = c.geometry.boundingSphere.center.distanceTo(camera.position) - c.geometry.boundingSphere.radius < 85;
   sound.update(dt, camera, bat);

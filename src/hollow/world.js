@@ -18,6 +18,8 @@ export class World {
 
     this.pool(mk('pool'));
     this.waterfall(mk('waterfall_top'), mk('waterfall_bottom'));
+    this.moreFalls(mk('pool'));
+    this.shafts();
     this.scatter(A.scatter);
     this.glyphStones(mk);
     this.seeds();
@@ -34,7 +36,7 @@ export class World {
   propMat(o, rim = 0.6) {
     const m = o.material.clone();
     m.userData.echo = true;
-    return echoify(m, { rim, glow: true, grain: true });
+    return echoify(m, { rim, glow: true, grain: o.material.name !== 'living' });
   }
   scatter(sc) {
     if (!sc) return;
@@ -97,11 +99,18 @@ export class World {
           float fres = 0.04 + 0.96*pow(1.0 - clamp(dot(n,V),0.0,1.0), 5.0);
           vec3 eCol; vec4 e = echoReveal(vW, n, eCol);
           vec3 gl = glowLight(vW + n*0.5, reflect(-V, n));
-          vec3 deep = vec3(0.004, 0.02, 0.03);
+          vec3 z = zoneTint(vW);
+          float depthW = smoothstep(0.0, 3.2, -sdfAt(vW - vec3(0.0, 0.6, 0.0)));
+          vec3 deep = mix(z * vec3(0.30, 0.42, 0.36), z * vec3(0.05, 0.13, 0.17), depthW) * uDusk;      // jade shallows, ink depths
+          // brushed reflections: broken vertical strokes of the light behind the water
+          vec2 vd = normalize(vW.xz - cameraPosition.xz), sd = vec2(-vd.y, vd.x);
+          float str = sin(dot(p, sd) * 1.9 + sin(dot(p, vd) * 2.6 + t * 0.9) * 0.9) * sin(dot(p, sd) * 0.73 + 1.3);
+          deep += z * smoothstep(0.35, 0.8, str + h * 0.35) * (0.10 + 0.45 * fres) * uDusk;
+          deep += vec3(0.75, 0.95, 1.0) * smoothstep(0.93, 1.0, str * 0.9 + h * 0.4) * 0.22;
           vec3 col = deep + gl * (0.1 + fres*0.9) + eCol*(e.x*0.35*fres + e.y*0.5 + e.z*0.25);
           float shore = smoothstep(0.0, 0.8, -sdfAt(vW));
           col += vec3(0.1,0.35,0.35)*(1.0-shore)*0.25*(0.5+0.5*sin(t*1.5+h*3.0));
-          col = echoFog(col, distance(cameraPosition, vW), e.w);
+          gHazeP = vW; col = echoFog(col, distance(cameraPosition, vW), e.w);
           gl_FragColor = vec4(col, 0.92);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -137,14 +146,17 @@ export class World {
           if (uCutOn > 0.5 && dot(vW, uCut.xyz) < uCut.w) discard;
           float fall = 1.0 - vUv.y;
           float speed = uTime * (3.0 + fall*2.0);
-          float s = n2(vec2(vUv.x*22.0, vUv.y*9.0 + speed)) * 0.6 + n2(vec2(vUv.x*55.0, vUv.y*22.0 + speed*1.7)) * 0.4;
+          float across = (vW.x + vW.z) * 4.2, along = -vW.y * 0.28;
+          float s = n2(vec2(across, speed * 0.9 - along)) * 0.6 + n2(vec2(across * 2.6, speed * 1.5 - along * 2.4)) * 0.4;
           float strands = smoothstep(0.42, 0.85, s);
-          float edge = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
-          float a = (0.12 + strands * 0.6) * edge * (0.75 + 0.25*fall);
+          float edge = smoothstep(0.0, 0.32, vUv.x + s * 0.12) * smoothstep(1.0, 0.68, vUv.x - s * 0.12);
+          float a = (0.10 + strands * 0.70) * edge * (0.75 + 0.25*fall);
           vec3 eCol; vec4 e = echoReveal(vW, vec3(0.0,0.0,1.0), eCol);
-          vec3 base = vec3(0.10, 0.24, 0.28) * (0.25 + strands);        // faint self light: the fall carries glowing algae
-          vec3 col = base + glowLight(vW, vec3(0.0,0.2,1.0)) * 0.5 + eCol * (e.x*0.8 + e.y);
-          col = echoFog(col, distance(cameraPosition, vW), e.w);
+          vec3 z = zoneTint(vW);
+          vec3 base = (z * 0.55 + vec3(0.02, 0.07, 0.09)) * (0.35 + strands * 1.5) * uDusk;     // painted ribbons of light
+          base += vec3(0.55, 0.85, 0.95) * smoothstep(0.74, 0.86, s) * 0.35;
+          vec3 col = base + glowLight(vW, vec3(0.0,0.2,1.0)) * 0.5 + eCol * (e.x*0.16 + e.y*0.4) * (0.3 + strands);
+          gHazeP = vW; col = echoFog(col, distance(cameraPosition, vW), e.w);
           gl_FragColor = vec4(col, a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -156,16 +168,63 @@ export class World {
     this.scene.add(mesh);
     this.fall = mesh;
     this.glows.push({ pos: bottom.clone().add(new THREE.Vector3(0, 1.5, 1)), radius: 16, color: new THREE.Color(0.16, 0.42, 0.46), base: 0.8, amp: 0.12, phase: 0, pulse: 0, react: 0 });
+    this.mistAt(bottom, 6, 90);
+  }
+  mistAt(bottom, wide, n) {
     // mist sprites at the foot
-    const mg = new THREE.BufferGeometry(); const n = 90, p = new Float32Array(n * 3), r = new Float32Array(n);
-    for (let i = 0; i < n; i++) { p[i * 3] = bottom.x + (Math.random() - 0.5) * 6; p[i * 3 + 1] = bottom.y + Math.random() * 2; p[i * 3 + 2] = bottom.z + (Math.random() - 0.5) * 3 + 1; r[i] = Math.random(); }
+    const mg = new THREE.BufferGeometry(); const p = new Float32Array(n * 3), r = new Float32Array(n);
+    for (let i = 0; i < n; i++) { p[i * 3] = bottom.x + (Math.random() - 0.5) * wide; p[i * 3 + 1] = bottom.y + Math.random() * 2; p[i * 3 + 2] = bottom.z + (Math.random() - 0.5) * 3 + 1; r[i] = Math.random(); }
     mg.setAttribute('position', new THREE.BufferAttribute(p, 3)); mg.setAttribute('aR', new THREE.BufferAttribute(r, 1));
-    this.mist = new THREE.Points(mg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    const mist = new THREE.Points(mg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       uniforms: Object.assign({}, echoUniforms),
       vertexShader: 'attribute float aR; varying float vA; uniform float uTime; void main(){ float t=fract(uTime*0.18+aR); vec3 q=position+vec3(sin(aR*40.0+uTime)*0.6, t*3.5, cos(aR*30.0+uTime)*0.6); vA=(1.0-t)*t*4.0; vec4 mv=viewMatrix*vec4(q,1.0); gl_Position=projectionMatrix*mv; gl_PointSize=(60.0+80.0*aR)*2.0/max(1.0,-mv.z); }',
-      fragmentShader: 'varying float vA; void main(){ float d=length(gl_PointCoord-0.5); gl_FragColor=vec4(0.25,0.5,0.55, smoothstep(0.5,0.0,d)*vA*0.05); }' }));
-    this.mist.frustumCulled = false;
-    this.scene.add(this.mist);
+      fragmentShader: 'varying float vA; void main(){ float d=length(gl_PointCoord-0.5); gl_FragColor=vec4(0.25,0.5,0.55, smoothstep(0.5,0.0,d)*vA*0.09); }' }));
+    mist.frustumCulled = false;
+    this.scene.add(mist);
+  }
+  // thin ribbons of water that drop from the ceiling into the pool and off the ledges
+  moreFalls(pool) {
+    const up = new THREE.Vector3(0, 1, 0), dn = new THREE.Vector3(0, -1, 0);
+    for (const [x, z, w] of [[80, -26, 1.5], [84.5, -31, 2.3], [100.5, -30.5, 2.6], [105, -24, 1.4], [97, -16.5, 0.9], [112, -12, 1.2], [72, -20, 1.1]]) {
+      const o = new THREE.Vector3(x, -9, z);
+      const h = this.field.raycast(o, up, 60, 0), g = this.field.raycast(o, dn, 40, 0);
+      if (h < 3 || g < 0) continue;
+      const top = o.y + h + 0.6, bot = Math.max(pool.y, o.y - g - 0.2), H = top - bot;
+      const geo = new THREE.PlaneGeometry(w, H, 5, 14), P = geo.attributes.position;
+      for (let i = 0; i < P.count; i++) { const f = 0.55 + 0.9 * (0.5 - P.getY(i) / H); P.setZ(i, Math.cos(P.getX(i) / w * 3.1) * w * 0.2); P.setX(i, P.getX(i) * f); }
+      for (const turn of [0, Math.PI / 2]) { const m = new THREE.Mesh(geo, this.fallMat); m.position.set(x, (top + bot) / 2, z); m.rotation.y = turn + x; m.renderOrder = 3; this.scene.add(m); }
+      this.mistAt(new THREE.Vector3(x, bot, z), w * 1.6, 26);
+    }
+  }
+  // broad shafts of light with drifting edges, brushed in behind the haze
+  shafts() {
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      uniforms: Object.assign({ uC: { value: new THREE.Color(1, 1, 1) } }, echoUniforms),
+      vertexShader: 'varying vec2 vUv; varying vec3 vW; varying vec3 vN; attribute vec3 color; varying vec3 vC; void main(){ vUv=uv; vC=color; vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }',
+      fragmentShader: `precision highp sampler3D; varying vec2 vUv; varying vec3 vW, vN, vC; ${ECHO_GLSL}
+        void main(){
+          if (uCutOn > 0.5 && dot(vW, uCut.xyz) < uCut.w) discard;
+          vec3 V = normalize(cameraPosition - vW);
+          float body = pow(abs(dot(normalize(vN), V)), 1.6);
+          float rays = 0.45 + 0.55 * smoothstep(-0.2, 0.7, sin(vUv.x * 31.0 + sin(uTime * 0.11 + vUv.x * 9.0) * 1.5) * sin(vUv.x * 13.0 - uTime * 0.07));
+          float len = smoothstep(0.0, 0.30, vUv.y) * (0.55 + 0.45 * vUv.y) * smoothstep(1.0, 0.72, vUv.y);
+          float near = smoothstep(1.5, 7.0, distance(cameraPosition, vW));
+          gl_FragColor = vec4(vC * body * rays * len * near * uDusk, 1.0);
+        }` });
+    const shaft = (top, bottom, r0, r1, c) => {
+      const t = new THREE.Vector3(...top), b = new THREE.Vector3(...bottom), h = t.distanceTo(b);
+      const g = new THREE.CylinderGeometry(r0, r1, h, 22, 1, true), n = g.attributes.position.count, col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set(c, i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const m = new THREE.Mesh(g, mat); m.position.copy(t).add(b).multiplyScalar(0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), t.clone().sub(b).normalize()); m.renderOrder = 4; this.scene.add(m);
+    };
+    shaft([90, 24, -26], [97, -16, -14], 2.2, 7.5, [0.10, 0.27, 0.31]);
+    shaft([98, 23, -24], [106, -15, -14], 1.0, 3.6, [0.09, 0.22, 0.27]);
+    shaft([78, 23, 10], [73, -15, 2], 1.6, 6.0, [0.13, 0.19, 0.31]);
+    shaft([112, 20, 12], [122, -10, 12], 1.6, 6.5, [0.30, 0.18, 0.09]);
+    shaft([64, -6, 58], [58, -31, 66], 1.4, 6.5, [0.15, 0.24, 0.12]);
+    shaft([54, -8, 70], [50, -31, 73], 0.8, 3.4, [0.13, 0.22, 0.14]);
   }
 
   // ---- singing stones ----------------------------------------------------

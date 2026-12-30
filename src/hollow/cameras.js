@@ -6,6 +6,8 @@ import { echoUniforms } from './echo.js';
 const UP = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 
+const SKIN = 0.55;   // the drawn rock bulges up to a hand's width past the collision grid
+
 export const MODES = ['side', 'third', 'first'];
 
 export class CameraRig {
@@ -25,7 +27,7 @@ export class CameraRig {
   setMode(m) {
     if (m === this.mode) return;
     this.fromPos.copy(this.cam.position); this.fromQuat.copy(this.cam.quaternion); this.fromFov = this.cam.fov;
-    this.blend = 0; this.mode = m;
+    this.blend = 0; this.mode = m; this.free = null;
   }
 
   // nearest point and tangent on the guide polyline (horizontal tangent)
@@ -40,7 +42,15 @@ export class CameraRig {
       const d = q.distanceToSquared(p);
       if (d < best) { best = d; bp.copy(q); bt.copy(_v).setY(0); if (bt.lengthSq() < 1e-4) bt.set(1, 0, 0); bt.normalize(); }
     }
-    return { point: bp, tangent: bt, dist: Math.sqrt(best) };
+    const dist = Math.sqrt(best);
+    // away from the main route (the garden, the shaft, secret rooms) side view keeps its own
+    // plane: it starts along Moka's heading and turns when you look left or right
+    if (this.mode === 'side' && dist > (this.free ? 7 : 10)) {
+      if (!this.free) { const h = this.facing || bt; this.free = new THREE.Vector3(h.x, 0, h.z); if (this.free.lengthSq() < 0.01) this.free.copy(bt); this.free.normalize(); }
+      return { point: p.clone(), tangent: this.free.clone(), dist, free: true };
+    }
+    this.free = null;
+    return { point: bp, tangent: bt, dist };
   }
 
   // the frame the controls act in this mode
@@ -55,8 +65,8 @@ export class CameraRig {
   }
 
   applyLook(bat, look, freeLook) {
-    if (this.mode === 'side') return;
     const s = 0.0024 * this.settings.sens;
+    if (this.mode === 'side') { if (this.free && look.dx) this.free.applyAxisAngle(UP, -look.dx * s).normalize(); return; }
     bat.lookYaw += look.dx * s;
     bat.lookPitch -= look.dy * s * (this.settings.invertY ? -1 : 1);
     bat.lookPitch = THREE.MathUtils.clamp(bat.lookPitch, -1.45, 1.45);
@@ -80,6 +90,7 @@ export class CameraRig {
   ease() { this.fromPos.copy(this.cam.position); this.fromQuat.copy(this.cam.quaternion); this.fromFov = this.cam.fov; this.blend = 0; }
 
   update(dt, bat, time) {
+    if (this.mode !== 'side') this.facing = bat.heading.clone();
     const cam = this.cam;
     const head = _v.copy(bat.pos);
     let pos = new THREE.Vector3(), target = new THREE.Vector3(), fov = this.settings.fov, roll = 0;
@@ -87,13 +98,17 @@ export class CameraRig {
     if (this.mode === 'third') {
       const look = bat.lookDir(new THREE.Vector3());
       const pivot = head.clone();
-      if (bat.state === 'fly') pivot.y += 0.55; else pivot.addScaledVector(bat.surfaceN, -0.85);   // stay clear of the rock Moka holds
+      if (bat.state === 'fly') pivot.y += 0.55; else pivot.addScaledVector(bat.surfaceN, -0.62);   // stay clear of the rock Moka holds
       // boom that slides in when a wall is behind Moka
       const back = look.clone().multiplyScalar(-1).add(new THREE.Vector3(0, bat.state === 'hang' ? -0.12 : 0.28, 0)).normalize();
-      const hit = this.field.raycast(pivot, back, 4.6, 0.28);
-      const want = hit < 0 ? 4.6 : Math.max(0.9, hit - 0.15);
-      this.arm += (want - this.arm) * Math.min(1, dt * (want < this.arm ? 14 : 2.5));
+      this.keepClear(pivot, 0.5);
+      const room = Math.min(SKIN, -this.field.dist(pivot.x, pivot.y, pivot.z) - 0.06);
+      const hit = this.field.raycast(pivot, back, 4.6, Math.max(0, room));
+      const want = hit < 0 ? 4.6 : Math.max(0.35, hit);
+      // pull in at once (never lag into the rock), ease back out
+      this.arm = want < this.arm ? want : this.arm + (want - this.arm) * Math.min(1, dt * 2.5);
       pos.copy(pivot).addScaledVector(back, this.arm);
+      this.keepClear(pos, SKIN);
       target.copy(pivot).addScaledVector(look, 6);
       fov = this.settings.fov * 0.92 + Math.min(10, bat.speed * 0.6) * this.settings.motion;
       roll = bat.roll * 0.18 * this.settings.motion;
@@ -101,6 +116,7 @@ export class CameraRig {
       const look = bat.lookDir(new THREE.Vector3());
       pos.copy(head).add(new THREE.Vector3(0, 0.12, 0)).addScaledVector(bat.heading, 0.18);
       if (bat.state === 'hang') pos.y -= 0.35;   // hanging: eyes below the feet
+      this.keepClear(pos, 0.34);
       target.copy(pos).add(look);
       fov = this.settings.fov + Math.min(14, Math.max(0, bat.speed - 6) * 1.3) * this.settings.motion;
       roll = bat.roll * 0.32 * this.settings.motion;
@@ -150,6 +166,18 @@ export class CameraRig {
       cam.quaternion.copy(q);
       cam.fov += (fov - cam.fov) * Math.min(1, dt * 4);
     }
+    // whatever the blend or the shake did, the lens stays in open air (side view looks in from outside)
+    if (this.mode !== 'side' && this.blend >= 1) this.keepClear(cam.position, 0.3);
+    this.near = this.mode === 'third' ? cam.position.distanceTo(bat.pos) : 9;
     cam.updateProjectionMatrix();
+  }
+
+  // push a point out of the rock until it has `room` metres of air around it
+  keepClear(p, room) {
+    for (let i = 0; i < 6; i++) {
+      const d = this.field.dist(p.x, p.y, p.z) + room;
+      if (d <= 0.01) return;
+      p.addScaledVector(this.field.grad(p.x, p.y, p.z, _w), -d);
+    }
   }
 }

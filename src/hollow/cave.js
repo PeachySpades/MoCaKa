@@ -92,39 +92,51 @@ export function makeRockMaterial(noiseTex) {
         vec3 grad = (dhx * r1 + dhy * r2) * sign(det) / max(abs(det), 1e-6);
         float bumpFade = 1.0 / (1.0 + distance(cameraPosition, vW) * 0.06);
         n = normalize(n - grad * 0.8 * bumpFade);
-        // palette: cold slate, warm sediment, region tints
-        vec3 slate = mix(vec3(0.105, 0.115, 0.15), vec3(0.17, 0.18, 0.21), t1.g);
-        slate *= 0.75 + 0.5 * t2.r;
-        vec3 sedc = mix(vec3(0.20, 0.17, 0.14), vec3(0.26, 0.23, 0.19), t2.g);
-        vec3 alb = mix(slate, sedc, smoothstep(0.25, 0.8, sed + (t1.b - 0.5) * 0.4));
+        // palette: pigments laid over each other, not one grey
+        float broad = t1.b, mid = t1.g;
+        vec3 slate = mix(vec3(0.12, 0.15, 0.29), vec3(0.22, 0.20, 0.33), smoothstep(0.42, 0.58, broad));   // blue and violet
+        slate = mix(slate, vec3(0.30, 0.25, 0.27), smoothstep(0.52, 0.62, mid) * 0.7);                      // dusty rose planes
+        slate *= 0.86 + 0.26 * smoothstep(0.35, 0.65, t1.r * 0.4 + t2.g * 0.6);
+        vec3 sedc = mix(vec3(0.32, 0.23, 0.17), vec3(0.44, 0.35, 0.24), smoothstep(0.45, 0.55, t2.g));       // ochre
+        vec3 alb = mix(slate, sedc, smoothstep(0.35, 0.75, sed + (broad - 0.5) * 0.7));
         float fung = clamp(1.0 - abs(reg - 0.34) * 6.0, 0.0, 1.0);
         float crys = clamp(1.0 - abs(reg - 0.67) * 6.0, 0.0, 1.0) * step(0.5, reg);
         float ruin = smoothstep(0.85, 1.0, reg);
-        alb = mix(alb, mix(vec3(0.07, 0.14, 0.13), vec3(0.12, 0.22, 0.16), sed), fung * 0.8);
-        alb = mix(alb, vec3(0.16, 0.12, 0.24) * (0.8 + 0.4 * t1.g), crys * 0.85);
-        alb = mix(alb, vec3(0.27, 0.22, 0.17) * (0.8 + 0.4 * t2.g), ruin * 0.7);
-        alb *= mix(1.0, 0.55, wet);
-        alb *= 0.65 + 0.35 * t1.a;           // dark cracks
+        alb = mix(alb, mix(vec3(0.09, 0.17, 0.19), vec3(0.16, 0.26, 0.17), mid), fung * 0.75);
+        alb = mix(alb, mix(vec3(0.16, 0.10, 0.34), vec3(0.32, 0.20, 0.46), smoothstep(0.4, 0.6, broad)), crys * 0.85);
+        alb = mix(alb, vec3(0.42, 0.32, 0.23) * (0.8 + 0.4 * t2.g), ruin * 0.7);
+        // moss lies on everything that faces up, thickest where water or spores reach
+        float damp = clamp(0.35 + wet * 0.8 + fung * 0.7 - crys * 1.2 - smoothstep(60.0, 10.0, vW.x) * 0.25, 0.0, 1.0);
+        float moss = smoothstep(0.55, 0.72, vN.y + (mid - 0.5) * 0.9 + (broad - 0.5) * 0.7) * damp;
+        vec3 mossc = mix(vec3(0.05, 0.17, 0.15), vec3(0.20, 0.33, 0.12), smoothstep(0.36, 0.62, broad * 0.7 + t2.g * 0.3 + (n.y - 0.75) * 0.5));
+        alb = mix(alb, mossc, moss * 0.92);
+        wet *= 1.0 - moss * 0.7;
+        alb *= mix(1.0, 0.62, wet);
+        alb *= 0.72 + 0.28 * smoothstep(0.0, 0.35, t1.a);           // inked cracks
         // light
         vec3 eCol;
         vec4 e = echoReveal(vW, n, eCol);
         vec3 V = normalize(cameraPosition - vW);
-        float dissolve = step(echoHash(floor(vW * 9.0)), e.w * 2.2);  // sonar grain while fading
-        float rev = e.x * mix(0.35, 1.0, dissolve);
-        vec3 light = glowLight(vW, n) + uAmbient * (0.4 + ao) + rev * eCol * vec3(0.80, 0.93, 1.12) * 1.05;
-        vec3 col = alb * light * (0.12 + 0.88 * ao * ao);
+        // the squeak lights form, not fog: broad planes, coloured by the place it lands in
+        float rev = e.x * (0.42 + 0.72 * planes(n.y * 0.35 + 0.55, broad));
+        eCol = mix(eCol, zoneTint(vW) * 2.2, 0.28);
+        vec3 glo = glowLight(vW, n);
+        float cavity = 0.18 + 0.82 * ao * ao;
+        vec3 light = duskLight(vW, n, mid) * (0.35 + 0.65 * ao) + glo * 1.15 + rev * eCol * vec3(0.94, 0.98, 1.02) * 1.15;
+        vec3 col = alb * light * cavity;
         // wet sheen catches echoes and glow
         float fres = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 3.0);
-        col += (rev * eCol + glowLight(vW, n) * 0.5) * wet * (0.08 + 0.5 * fres);
-        // biolum mineral veins in crystal and fungal zones (always faintly on)
-        float vein = smoothstep(0.92, 1.0, 1.0 - t2.a) * (crys * 1.0 + fung * 0.5);
-        col += vein * mix(vec3(0.25, 0.9, 0.85), vec3(0.6, 0.35, 1.0), crys) * 0.35;
+        col += (rev * eCol + glo * 0.5 + zoneTint(vW) * 0.10) * wet * (0.06 + 0.45 * fres);
+        // living light: soft lichen blooms in the garden and crown, never thin lines
+        float bloom = smoothstep(0.60, 0.74, t2.b * 0.55 + t1.g * 0.45) * (crys + fung);
+        col += bloom * mix(vec3(0.10, 0.45, 0.34), vec3(0.34, 0.16, 0.62), crys) * 0.16;
         // wavefront and contour lines
-        col += eCol * e.y * (0.35 + 0.65 * ao) * 0.55;
-        col += eCol * e.z * 0.13;
+        col += eCol * e.y * (0.35 + 0.65 * ao) * 0.5;
+        col += eCol * e.z * 0.075;
+        gHazeP = vW;
         col = echoFog(col, distance(cameraPosition, vW), e.w);
-        // side view section: back faces seen through the cut become a dark solid
-        if (!gl_FrontFacing) col = vec3(0.012, 0.013, 0.022) + eCol * e.x * 0.03;
+        // the far side of a slice, seen from inside the rock
+        if (!gl_FrontFacing) col = sectionPaint(vW, 0.35);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

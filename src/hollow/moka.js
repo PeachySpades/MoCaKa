@@ -79,7 +79,7 @@ export class Moka {
     return 'fly_slow';
   }
 
-  update(dt, bat, camMode, time) {
+  update(dt, bat, camMode, time, near = 9) {
     this.markT = Math.max(0, (this.markT || 0) - dt);
     if (this.mark) this.mark.emissiveIntensity = 0.25 + 5 * this.markT * this.markT;
     // body orientation
@@ -139,7 +139,7 @@ export class Moka {
       this.model.userData.wings[0].rotation.z = fl; this.model.userData.wings[1].rotation.z = -fl;
     }
     // in first person we are inside Moka's head: hide the body
-    this.root.visible = camMode !== 'first';
+    this.root.visible = camMode !== 'first' && !(near < 0.95);   // too close to see past Moka: step aside
   }
 
   // distance from a point to the visible rock along the surface normal

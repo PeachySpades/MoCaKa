@@ -30,7 +30,8 @@ export const echoUniforms = {
   uMoka: { value: new THREE.Vector4(0, 0, 0, 4.5) },       // xyz, radius of Moka's faint presence light
   uMokaColor: { value: new THREE.Vector3(0.10, 0.11, 0.16) },
   uAmbient: { value: 0.012 },
-  uFog: { value: new THREE.Vector4(0.006, 0.008, 0.016, 0.022) }, // rgb, density
+  uFog: { value: new THREE.Vector4(1, 1, 1, 0.020) },      // haze tint, density
+  uDusk: { value: 1 },                                     // how strong the painted twilight is
   uCut: { value: new THREE.Vector4(0, 0, 0, 0) },          // side view cutaway plane (xyz normal, w=d), w=0 off
   uCutOn: { value: 0 },
   tGrain: { value: null },                                 // the rock noise, shared with props
@@ -50,10 +51,12 @@ uniform vec3 uSdfExtent;
 uniform vec4 uMoka;
 uniform vec3 uMokaColor;
 uniform float uAmbient;
+uniform float uDusk;
 uniform vec4 uFog;
 uniform vec4 uCut;
 uniform float uCutOn;
 
+vec3 gHazeP = vec3(0.0);           // set before echoFog: where the haze is seen
 float echoHash(vec3 p) {
   p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
   p *= 17.0;
@@ -110,6 +113,7 @@ vec4 echoReveal(vec3 p, vec3 n, out vec3 col) {
   }
   float tot = acc.x + acc.y + 1e-4;
   col /= tot;
+  acc.x = acc.x / (1.0 + acc.x * 0.55);        // close surfaces keep their colour
   return acc;
 }
 // soft bioluminescent point lights (no shadows), wrap lit
@@ -128,9 +132,47 @@ vec3 glowLight(vec3 p, vec3 n) {
   L += uMokaColor * am * am * (0.4 + 0.6 * clamp(dot(n, dm / max(dmL, 1e-3)), 0.0, 1.0));
   return L;
 }
+// The painted twilight: each part of the cave has its own colour of light, laid in
+// like a wash.  It is dim (the squeak still does the seeing) but never plain black.
+vec3 zoneTint(vec3 p) {
+  vec3 c = vec3(0.10, 0.20, 0.46) * 0.55; float w = 0.55;                     // deep ultramarine
+  #define ZONE(P, R, C) { vec3 q = (p - P) / R; float k = exp(-dot(q, q)); c += C * k * 1.6; w += k * 1.6; }
+  ZONE(vec3(2.0, 2.0, 0.0), vec3(11.0, 9.0, 9.0), vec3(0.62, 0.95, 1.75))          // the roost: first blue
+  ZONE(vec3(30.0, -3.0, 0.0), vec3(16.0, 8.0, 9.0), vec3(0.22, 0.86, 1.00))        // the passage: sea glass
+  ZONE(vec3(92.0, -4.0, -24.0), vec3(26.0, 26.0, 20.0), vec3(0.14, 0.74, 0.86))    // the falls: turquoise
+  ZONE(vec3(122.0, -7.0, 12.0), vec3(18.0, 13.0, 16.0), vec3(0.72, 0.40, 0.22))    // the ruins: lamp gold
+  ZONE(vec3(79.0, -2.0, 6.0), vec3(13.0, 24.0, 14.0), vec3(0.42, 0.56, 0.78))      // moonbeam
+  ZONE(vec3(60.0, -23.0, 63.0), vec3(24.0, 14.0, 20.0), vec3(0.16, 0.50, 0.30))    // the garden: leaf green
+  ZONE(vec3(128.0, 70.0, -17.0), vec3(16.0, 14.0, 16.0), vec3(0.42, 0.24, 0.80))   // the crown: violet
+  ZONE(vec3(43.0, 12.0, 0.0), vec3(8.0, 6.0, 8.0), vec3(0.66, 0.42, 0.26))         // painted roost: clay
+  ZONE(vec3(166.0, 50.0, 3.0), vec3(12.0, 50.0, 12.0), vec3(0.32, 0.44, 0.78))     // the way out: moonlight
+  return c / w;
+}
+// graphic light: two broad planes with a hand-cut edge between them
+float planes(float x, float wobble) {
+  x += (wobble - 0.5) * 0.34;
+  return 0.30 + 0.34 * smoothstep(0.30, 0.40, x) + 0.36 * smoothstep(0.62, 0.70, x);
+}
+vec3 duskLight(vec3 p, vec3 n, float wobble) {
+  vec3 z = zoneTint(p);
+  float up = planes(n.y * 0.5 + 0.5, wobble);
+  vec3 cool = z * vec3(0.62, 0.78, 1.25), warm = z * vec3(1.25, 1.10, 0.92);
+  return mix(cool, warm, up) * up * 0.62 * uDusk;
+}
+vec3 hazeAt(vec3 p) { return zoneTint(p) * uFog.rgb * 0.115 * uDusk; }
 vec3 echoFog(vec3 c, float dist, float revealed) {
-  float f = 1.0 - exp(-uFog.w * dist * (1.0 - 0.55 * clamp(revealed, 0.0, 1.0)));
-  return mix(c, uFog.rgb, f);
+  float f = 1.0 - exp(-uFog.w * dist * (1.0 - 0.45 * clamp(revealed, 0.0, 1.0)));
+  return mix(c, hazeAt(gHazeP), f);
+}
+// solid rock seen in cross-section: inked strata, lit along the cut edge
+vec3 sectionPaint(vec3 p, float d) {
+  vec3 z = zoneTint(p);
+  float a = p.y * 0.55 + 0.9 * sin(p.x * 0.21 + p.z * 0.17) + 0.45 * sin(p.x * 0.63 - p.z * 0.4 + p.y * 0.3);
+  float band = smoothstep(0.35, 0.5, abs(fract(a * 0.5) - 0.5) * 2.0) * 0.5 + 0.5 * smoothstep(0.6, 0.68, fract(a * 1.7 + 0.2 * sin(p.x)));
+  vec3 c = mix(vec3(0.020, 0.024, 0.052), z * 0.10 + vec3(0.012, 0.012, 0.03), band);
+  c *= mix(1.0, 0.35, smoothstep(0.3, 5.0, d));
+  c += (z * 0.55 + 0.03) * exp(-d * 5.0) * 0.55;        // the lip catches the light
+  return c;
 }
 `;
 
@@ -178,9 +220,12 @@ export function echoify(mat, opts = {}) {
           vec3 eCol;
           vec4 e = echoReveal(vEchoW, wN, eCol); gEchoAcc = e;
           vec3 gl = glowLight(vEchoW, wN);
+          e.x *= 0.45 + 0.66 * planes(wN.y * 0.4 + 0.55, 0.5);
+          eCol = mix(eCol, zoneTint(vEchoW) * 2.2, 0.22);
           vec3 V = normalize(cameraPosition - vEchoW);
           float fres = pow(1.0 - clamp(dot(wN, V), 0.0, 1.0), 2.5);
-          reflectedLight.indirectDiffuse += diffuseColor.rgb * (gl * 1.3 + uAmbient + e.x * eCol * 0.95 * uRevealGain);
+          float wob = 0.5;
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * (gl * 1.3 + duskLight(vEchoW, wN, wob) * 1.5 + uAmbient + e.x * eCol * 0.95 * uRevealGain);
           reflectedLight.directSpecular += eCol * e.x * fres * 0.25;
           totalEmissiveRadiance += eCol * (e.y * 0.55 + fres * uRim * (e.x + e.y) * 0.8);
           ${opts.hero ? `
@@ -201,7 +246,9 @@ export function echoify(mat, opts = {}) {
         }`)
       .replace('#include <fog_fragment>', `
         {
+          gHazeP = vEchoW;
           gl_FragColor.rgb = echoFog(gl_FragColor.rgb, distance(cameraPosition, vEchoW), gEchoAcc.w);
+          ${opts.hero ? 'gl_FragColor.a = 0.0;       // keeps the face crisp in the painted pass' : ''}
         }`);
   };
   mat.customProgramCacheKey = () => 'echo' + rim + '_' + reveal + glow + !!opts.hero + !!opts.grain;
@@ -217,7 +264,7 @@ export class EchoSystem {
   }
   emit(origin, kindName, time, tint) {
     const cfg = KINDS[kindName];
-    const ping = { origin: origin.clone(), t0: time, kind: kindName, cfg, tint: tint || new THREE.Color(0.62, 0.86, 1.0), hits: new Set() };
+    const ping = { origin: origin.clone(), t0: time, kind: kindName, cfg, tint: tint || new THREE.Color(0.74, 0.92, 1.0), hits: new Set() };
     const i = this.slot; this.slot = (this.slot + 1) % MAX_PINGS;
     this.pings[i] = ping;
     const u = echoUniforms;
