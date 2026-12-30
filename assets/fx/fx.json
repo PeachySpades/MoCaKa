@@ -1,0 +1,12 @@
+{
+ "space": "unit size, flat in the horizontal plane (glTF XZ, normal +Y); rotate to face the camera or a surface as needed",
+ "uv": "u along the strip (ring: around; burst wedges and bite arc: root to tip / end to end; ribbon: head 0 to tail 1), v across (0 inner/left, 1 outer/right)",
+ "vertex_colour": "white; alpha fades the strip ends (ring has no fade)",
+ "meshes": {
+  "fx_echo_ring": "hand-drawn ring, radius 1, brush-like thick and thin",
+  "fx_impact_burst": "7 torn wedges fanned toward +X (glTF +X), centre at origin",
+  "fx_bite_arc": "150 degree crescent, radius 1, arc centred on glTF -Z with its concave side toward the origin, fang notches on the inner edge",
+  "fx_air_ribbon": "2 units long trailing along glTF -Z (Blender +Y), tapering and twisting"
+ },
+ "material": "fx (emissive teal, blended, double sided): placeholder for the game's own shader"
+}
