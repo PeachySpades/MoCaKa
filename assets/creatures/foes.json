@@ -1,0 +1,176 @@
+{
+ "fps": 30,
+ "space": "metres, glTF Y-up, each creature faces +Z, origin at the body centre; each has its own armature <name>_rig and mesh <name>",
+ "materials": {
+  "foe": "vertex colour",
+  "foe_eye": "vertex colour, slight emission",
+  "foe_wing": "vertex colour, double sided (moth wings)"
+ },
+ "creatures": {
+  "spider": {
+   "size": {
+    "width_x": 0.874,
+    "length_z_gltf": 0.752,
+    "height_y_gltf": 0.3,
+    "tris": 2648,
+    "bones": 29
+   },
+   "clips": {
+    "spider_sleep": {
+     "frames": 60,
+     "loop": true,
+     "contact": null
+    },
+    "spider_wake": {
+     "frames": 24,
+     "loop": false,
+     "contact": null
+    },
+    "spider_hang": {
+     "frames": 60,
+     "loop": true,
+     "contact": null
+    },
+    "spider_drop": {
+     "frames": 30,
+     "loop": true,
+     "contact": null
+    },
+    "spider_snap": {
+     "frames": 20,
+     "loop": false,
+     "contact": 8
+    },
+    "spider_hit": {
+     "frames": 15,
+     "loop": false,
+     "contact": 1
+    },
+    "spider_ko": {
+     "frames": 30,
+     "loop": false,
+     "contact": 1
+    }
+   }
+  },
+  "owl": {
+   "size": {
+    "width_x": 2.155,
+    "length_z_gltf": 0.936,
+    "height_y_gltf": 1.429,
+    "tris": 3572,
+    "bones": 12
+   },
+   "clips": {
+    "owl_perch": {
+     "frames": 60,
+     "loop": true,
+     "contact": null
+    },
+    "owl_wake": {
+     "frames": 30,
+     "loop": false,
+     "contact": null
+    },
+    "owl_fly": {
+     "frames": 24,
+     "loop": true,
+     "contact": null
+    },
+    "owl_tell": {
+     "frames": 24,
+     "loop": false,
+     "contact": 23
+    },
+    "owl_swoop": {
+     "frames": 24,
+     "loop": true,
+     "contact": null
+    },
+    "owl_hit": {
+     "frames": 15,
+     "loop": false,
+     "contact": 1
+    },
+    "owl_ko": {
+     "frames": 36,
+     "loop": false,
+     "contact": 1
+    }
+   }
+  },
+  "crawler": {
+   "size": {
+    "width_x": 0.8,
+    "length_z_gltf": 1.271,
+    "height_y_gltf": 0.292,
+    "tris": 2740,
+    "bones": 14
+   },
+   "clips": {
+    "crawler_walk": {
+     "frames": 24,
+     "loop": true,
+     "contact": null
+    },
+    "crawler_tell": {
+     "frames": 20,
+     "loop": false,
+     "contact": null
+    },
+    "crawler_leap": {
+     "frames": 24,
+     "loop": false,
+     "contact": 12
+    },
+    "crawler_hit": {
+     "frames": 15,
+     "loop": false,
+     "contact": 1
+    },
+    "crawler_ko": {
+     "frames": 30,
+     "loop": false,
+     "contact": 1
+    }
+   }
+  },
+  "moth": {
+   "size": {
+    "width_x": 0.93,
+    "length_z_gltf": 0.639,
+    "height_y_gltf": 0.26,
+    "tris": 2220,
+    "bones": 10
+   },
+   "clips": {
+    "moth_drift": {
+     "frames": 40,
+     "loop": true,
+     "contact": null
+    },
+    "moth_chase": {
+     "frames": 16,
+     "loop": true,
+     "contact": null
+    },
+    "moth_hit": {
+     "frames": 15,
+     "loop": false,
+     "contact": 1
+    },
+    "moth_pop": {
+     "frames": 15,
+     "loop": false,
+     "contact": null
+    }
+   }
+  }
+ },
+ "notes": {
+  "spider": "the thread is drawn by the game from the top of the abdomen; spider_ko ends on its back",
+  "owl": "eyelids are scaled bones (owl_lid.L/R); owl_tell ends leaning into the swoop at frame 23",
+  "crawler": "crawler_leap only lifts (the game moves it forward); jaws snap at 12, lands at 15",
+  "moth": "moth_pop scales the moth to nothing by frame 14; spawn dust there"
+ }
+}
