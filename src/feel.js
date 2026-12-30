@@ -185,7 +185,9 @@
       if (pen) g.stroke();
     }
     for (let k = 0; k < RAYS; k++) {   // the glint where it breaks on stone
-      const d = cast[k], late = R - d; if (d >= o.max || late < 0 || late > 1.3) continue; const a = k / RAYS * TAU, w = TAU / RAYS * 0.7, p = P(ring.x + Math.cos(a - w) * d, ring.y + Math.sin(a - w) * d), q = P(ring.x + Math.cos(a + w) * d, ring.y + Math.sin(a + w) * d);
+      const d = cast[k], late = R - d;
+      // and, now and then, what it shakes loose from a ceiling
+      if (o.shake && late >= 0 && late < 0.8 && k > RAYS * 0.55 && k < RAYS * 0.95 && k % 5 === 0 && !(ring.shook ||= {})[k]) { ring.shook[k] = 1; const a = k / RAYS * TAU; o.shake(ring.x + Math.cos(a) * d, ring.y + Math.sin(a) * d + 0.12); } if (d >= o.max || late < 0 || late > 1.3) continue; const a = k / RAYS * TAU, w = TAU / RAYS * 0.7, p = P(ring.x + Math.cos(a - w) * d, ring.y + Math.sin(a - w) * d), q = P(ring.x + Math.cos(a + w) * d, ring.y + Math.sin(a + w) * d);
       if (p.off || q.off || Math.abs((cast[k + 1] ?? d) - d) > 0.9) continue; g.strokeStyle = `rgba(${PALE}, ${(1 - late / 1.3) * 0.75 * f})`; g.lineWidth = Math.max(1.2, p.s * 0.09 * (1 - late / 1.3)); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
     }
     g.restore();

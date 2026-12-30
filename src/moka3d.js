@@ -135,7 +135,8 @@
     m.name = name; return m;
   }
 
-  const col = (h) => { const n = parseInt((h || '#5b4668').slice(1), 16); return new T.Vector3((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); };
+  // chosen colours are taken as pigment, not light: a quarter of the way to grey, so any bat sits in the caves
+  const col = (h) => { const n = parseInt((h || '#5b4668').slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map((v) => v / 255), l = c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15; return new T.Vector3(...c.map((v) => (v * 0.72 + l * 0.28) * 0.94)); };
   // face sets of the creator, as lid and mouth poses added to every clip
   const EYES = { round: [0, 0], sleepy: [0.55, 0.1], fierce: [0.35, 0.15], sparkly: [-0.12, 0], happy: [0.9, 0.5], starry: [-0.1, 0], hearts: [-0.1, 0], wink: [0, 0], googly: [-0.2, -0.1] };
 
