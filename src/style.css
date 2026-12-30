@@ -1161,3 +1161,8 @@ button.opt.more { flex: 1 1 auto; }
   .lobby .start-wrap.waiting #start-hint { font-size: 0.66rem; line-height: 1.2; padding: 4px 8px 4px 20px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .lobby .start-wrap.waiting #start-hint::before { left: 7px; width: 7px; height: 7px; }
 }
+
+/* Doorway to the 3D exploration slice (hollow.html) */
+.hollow-link { justify-self: center; display: inline-flex; gap: 10px; align-items: baseline; padding: 8px 18px; border-radius: 999px; border: 1px solid rgba(143, 230, 255, 0.45); background: rgba(12, 20, 44, 0.7); color: #eaf6ff; text-decoration: none; box-shadow: 0 0 18px rgba(143, 230, 255, 0.18); }
+.hollow-link span { opacity: 0.75; font-size: 0.85em; }
+.hollow-link:focus-visible { outline: 2px solid #fff; }

@@ -1,0 +1,335 @@
+{
+ "sdf": {
+  "origin": [
+   -12.0,
+   -42.0,
+   -54.0
+  ],
+  "cell": 1.0,
+  "size": [
+   195,
+   135,
+   143
+  ],
+  "scale": 0.0625,
+  "order": "x fastest, then y, then z (game axes, Y up)"
+ },
+ "markers": {
+  "spawn": [
+   0.0,
+   4.6,
+   -0.0
+  ],
+  "glyph_falls": [
+   92.0,
+   -13.2,
+   -39.5
+  ],
+  "glyph_garden": [
+   52.0,
+   -29.0,
+   72.5
+  ],
+  "glyph_crown": [
+   133.8,
+   69.6,
+   -18.5
+  ],
+  "monument": [
+   124.0,
+   -10.5,
+   12.0
+  ],
+  "moon_gate": [
+   135.0,
+   -9.0,
+   10.0
+  ],
+  "exit": [
+   168.0,
+   84.0,
+   3.0
+  ],
+  "veil": [
+   128.0,
+   64.5,
+   -17.0
+  ],
+  "lurker_den": [
+   64.0,
+   -14.5,
+   60.0
+  ],
+  "waterfall_top": [
+   92.0,
+   13.0,
+   -31.5
+  ],
+  "waterfall_bottom": [
+   92.0,
+   -15.5,
+   -29.5
+  ],
+  "pool": [
+   92.0,
+   -15.6,
+   -21.0
+  ]
+ },
+ "starseeds": [
+  [
+   29.5,
+   -14.6,
+   7.8
+  ],
+  [
+   44.5,
+   12.0,
+   0.5
+  ],
+  [
+   77.5,
+   40.0,
+   10.0
+  ],
+  [
+   93.0,
+   16.6,
+   -43.5
+  ],
+  [
+   40.5,
+   -15.5,
+   32.0
+  ],
+  [
+   73.0,
+   -29.5,
+   73.0
+  ],
+  [
+   124.0,
+   75.5,
+   -16.0
+  ],
+  [
+   156.0,
+   0.5,
+   6.5
+  ]
+ ],
+ "discoveries": [
+  {
+   "name": "The Roost",
+   "pos": [
+    0,
+    2,
+    0
+   ],
+   "radius": 7,
+   "text": "Where Moka woke. The colony is gone. Only the echo answers."
+  },
+  {
+   "name": "The Squeeze",
+   "pos": [
+    19,
+    -1,
+    0
+   ],
+   "radius": 4,
+   "text": "Wings in, ears back. Something old scratched marks here."
+  },
+  {
+   "name": "The Great Hollow",
+   "pos": [
+    95,
+    -2,
+    0
+   ],
+   "radius": 30,
+   "text": "So big that a squeak takes its time to come home."
+  },
+  {
+   "name": "Weeping Falls",
+   "pos": [
+    92,
+    -10,
+    -27
+   ],
+   "radius": 9,
+   "text": "Water out of the dark, into the dark."
+  },
+  {
+   "name": "Behind the Falls",
+   "pos": [
+    92,
+    -12,
+    -38.5
+   ],
+   "radius": 4.5,
+   "text": "A dry room behind the water, a stone that hums."
+  },
+  {
+   "name": "The Geode",
+   "pos": [
+    29,
+    -14,
+    7.5
+   ],
+   "radius": 4,
+   "text": "Look down, and the floor opens like a seed."
+  },
+  {
+   "name": "Painted Roost",
+   "pos": [
+    43,
+    12.5,
+    0
+   ],
+   "radius": 5,
+   "text": "Bats, painted in pale clay. Hundreds of them. Very old."
+  },
+  {
+   "name": "Moonlit Crack",
+   "pos": [
+    77.5,
+    36,
+    10
+   ],
+   "radius": 3,
+   "text": "A thread of moonlight. The world is still up there."
+  },
+  {
+   "name": "Glowcap Garden",
+   "pos": [
+    60,
+    -23,
+    63
+   ],
+   "radius": 17,
+   "text": "Mushrooms taller than owls, breathing light. Something sleeps here."
+  },
+  {
+   "name": "The Root Crawl",
+   "pos": [
+    42,
+    -17,
+    38
+   ],
+   "radius": 4,
+   "text": "Roots of a tree that must be enormous, far above."
+  },
+  {
+   "name": "The Old Song",
+   "pos": [
+    124,
+    -9,
+    12
+   ],
+   "radius": 10,
+   "text": "The singers built this for sound, not for eyes."
+  },
+  {
+   "name": "The Chimney",
+   "pos": [
+    129,
+    34,
+    -16
+   ],
+   "radius": 6,
+   "text": "Up, and up. Look down, if you dare."
+  },
+  {
+   "name": "Crystal Crown",
+   "pos": [
+    128,
+    72,
+    -17
+   ],
+   "radius": 9,
+   "text": "Every crystal sings back a different note."
+  }
+ ],
+ "guide": [
+  [
+   -4,
+   2,
+   0
+  ],
+  [
+   2.5,
+   1.2,
+   0
+  ],
+  [
+   14,
+   0,
+   -3
+  ],
+  [
+   24,
+   -2,
+   3
+  ],
+  [
+   35,
+   -3,
+   1
+  ],
+  [
+   47,
+   -4,
+   -3.5
+  ],
+  [
+   60,
+   -6,
+   -2
+  ],
+  [
+   80,
+   -8,
+   0
+  ],
+  [
+   100,
+   -8,
+   2
+  ],
+  [
+   114,
+   -6,
+   8
+  ],
+  [
+   124,
+   -7,
+   11
+  ],
+  [
+   134,
+   -8,
+   10
+  ],
+  [
+   151,
+   -2,
+   7
+  ],
+  [
+   164,
+   14,
+   4
+  ],
+  [
+   168,
+   50,
+   3
+  ],
+  [
+   168,
+   90,
+   3
+  ]
+ ]
+}

@@ -6,3 +6,4 @@ server
 wrangler.jsonc
 .assetsignore
 .netlify
+art

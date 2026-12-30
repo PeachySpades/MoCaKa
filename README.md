@@ -80,6 +80,15 @@ npx serve .
 - `src/music.js` is the synthesized jazz band: four 32-bar tunes, one per mode.
 - `src/style.css` styles the menus and overlays.
 
+### The Hollow (3D exploration, first pass)
+
+`hollow.html` is a separate, fully 3D cavern: one flight model seen from the side, third person or first person (`V`, or `1` `2` `3`), revealed by echolocation. Wake the three singing stones to open the Moon Gate.
+
+- `src/hollow/` is the game: `flight.js` (shared flight), `cameras.js` (three perspectives), `echo.js` (sound waves and the reveal shader), `cave.js` (rock), `world.js` (props, water, puzzle, secrets), `creatures.js` (the Hush, moths), `moka.js` (animation layers), `audio.js` (spatial sound), `sdf.js` (collision).
+- `art/blender/*.blend` are the editable sources: the cave, Moka (rig and 19 actions), the prop library, the Hush.
+- `assets/hollow/` holds what the game loads, exported from those files.
+- `art/tools/*.py` build and export the art with Blender 5 (`pip install bpy numpy scikit-image scipy pillow`, Python 3.11): `build_cave.py`, `build_props.py` (after the cave), `build_moka.py` then `animate_moka.py`, `build_hush.py`. After editing Moka by hand in Blender, save the file and run only `export_moka.py`; running `build_moka.py` or `animate_moka.py` again replaces hand edits.
+
 ### How online works
 
 The host's browser runs the match and sends snapshots to everyone about 20 times a second; guests send their stick and button presses back. When the game runs on Cloudflare (see below), messages go through a small room server, which works on any network. Otherwise players connect directly over WebRTC using [PeerJS](https://peerjs.com/), and the free public PeerJS server is only used to find each other by room code. A few strict networks (some school or office Wi‑Fi) block direct connections; switching to mobile data usually fixes that.
