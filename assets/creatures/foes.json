@@ -4,15 +4,15 @@
  "materials": {
   "foe": "vertex colour",
   "foe_eye": "vertex colour, slight emission",
-  "foe_wing": "vertex colour, double sided (moth wings)"
+  "foe_wing": "vertex colour, double sided (moth wings and the thin decals: spider rose, moth eye-spots)"
  },
  "creatures": {
   "spider": {
    "size": {
-    "width_x": 0.874,
-    "length_z_gltf": 0.752,
-    "height_y_gltf": 0.3,
-    "tris": 2648,
+    "width_x": 0.875,
+    "length_z_gltf": 0.788,
+    "height_y_gltf": 0.305,
+    "tris": 3828,
     "bones": 29
    },
    "clips": {
@@ -55,10 +55,10 @@
   },
   "owl": {
    "size": {
-    "width_x": 2.155,
-    "length_z_gltf": 0.936,
-    "height_y_gltf": 1.429,
-    "tris": 3572,
+    "width_x": 3.002,
+    "length_z_gltf": 0.962,
+    "height_y_gltf": 1.509,
+    "tris": 5808,
     "bones": 12
    },
    "clips": {
@@ -101,10 +101,10 @@
   },
   "crawler": {
    "size": {
-    "width_x": 0.8,
-    "length_z_gltf": 1.271,
-    "height_y_gltf": 0.292,
-    "tris": 2740,
+    "width_x": 0.826,
+    "length_z_gltf": 1.24,
+    "height_y_gltf": 0.306,
+    "tris": 3594,
     "bones": 14
    },
    "clips": {
@@ -137,10 +137,10 @@
   },
   "moth": {
    "size": {
-    "width_x": 0.93,
-    "length_z_gltf": 0.639,
-    "height_y_gltf": 0.26,
-    "tris": 2220,
+    "width_x": 0.942,
+    "length_z_gltf": 0.693,
+    "height_y_gltf": 0.263,
+    "tris": 3284,
     "bones": 10
    },
    "clips": {
@@ -171,6 +171,8 @@
   "spider": "the thread is drawn by the game from the top of the abdomen; spider_ko ends on its back",
   "owl": "eyelids are scaled bones (owl_lid.L/R); owl_tell ends leaning into the swoop at frame 23",
   "crawler": "crawler_leap only lifts (the game moves it forward); jaws snap at 12, lands at 15",
-  "moth": "moth_pop scales the moth to nothing by frame 14; spawn dust there"
- }
+  "moth": "moth_pop scales the moth to nothing by frame 14; spawn dust there",
+  "skinning": "bodies are smooth-weighted (up to 4 influences) across body/head/tail bones; feathers, legs, plates and decals are rigid"
+ },
+ "version": 2
 }
