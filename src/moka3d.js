@@ -278,5 +278,5 @@
     ctx.drawImage(s.c, i * CELL, 0, CELL, CELL, -d / 2, -d / 2, d, d); ctx.restore(); return true;
   }
 
-  window.EchoMoka = { load, loadLite, rig, sprite, portrait, pick: (n) => (src ? pick(n) : null), get ready() { return !!src; }, when(f) { if (src) f(); else { waiting.push(f); load(); } }, clip: (n) => src?.clips[n] };
+  window.EchoMoka = { material, load, loadLite, rig, sprite, portrait, pick: (n) => (src ? pick(n) : null), get ready() { return !!src; }, when(f) { if (src) f(); else { waiting.push(f); load(); } }, clip: (n) => src?.clips[n] };
 })();

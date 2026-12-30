@@ -1042,6 +1042,18 @@
   // the same per-tile hash as the 3D view, so ledge decorations match and never flicker
   const tileHash = (x, y, k = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
   const DECO_CYAN = '120, 235, 255', DECO_VIOLET = '175, 125, 255';
+  // what the 3D view needs to act out each spider and owl (foes3d.js)
+  let foes3d = false;
+  function foeViews() {
+    const out = [];
+    L.hazards.forEach((h, i) => {
+      if (!isMonster(h) || h.ko === 'gone' || Math.abs(h.x - cam.x) > W / PX / 2 + 2 || Math.abs(h.y - cam.y) > H / PX / 2 + 2) return;
+      const a = Math.max(h.lit, nearGlow(h.x, h.y) * 2), fade = h.ko === 'out' ? Math.max(0, 1 - Math.max(0, h.koT - SPIDER_KO) / SPIDER_FADE) : 1, d = Math.hypot(moka.x - h.x, moka.y - h.y), face = Math.sign(moka.x - h.x) || 1;
+      if (h.kind === 'spider') out.push({ key: 'h' + i, kind: 'spider', x: h.x, y: h.y, face, front: true, a: h.ko ? Math.max(0.7, a) : a, awake: !!h.awake, ko: h.ko, fade, clip: h.ko ? 'ko' : h.awake ? (h.awake > 5.3 ? 'wake' : d < 1.3 ? 'snap' : 'drop') : 'sleep' });
+      else { const up = h.state !== 'sleep'; out.push({ key: 'h' + i, kind: 'owl', x: h.x, y: h.y, face: up ? face : 1, front: !up, a: h.ko ? Math.max(0.7, a) : Math.max(a, up ? 0.5 : 0), awake: up, ko: h.ko, fade, clip: h.ko ? 'ko' : !up ? 'perch' : h.state === 'chase' && d < 2.4 ? 'swoop' : 'fly' }); }
+    });
+    return out;
+  }
   function render() {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     const kc = window.EchoFeel.camera(), jolt = shake * 11 * (Prefs_()?.get('motion') ?? 1);   // (a blow pushes the view along it and springs back)
@@ -1052,8 +1064,9 @@
       W, H, PX, cam, shake: { x: sx, y: sy }, level: L, near: nearGlow, moka: Object.assign(moka, { calls: stats.squeaks }), clock,
       bg: CAVE_BG, wall: COL.wall, fill: COL.wallFill, mokaColor: COL.moka, mokaR: MOKA_R, look: mokaLook(),
       // the bursting crystals, drawn among the ordinary ones (only some ceiling crystals are loose)
-      hazards: L ? shardViews() : [],
+      hazards: L ? shardViews() : [], foes: L ? foeViews() : [],
     });
+    foes3d = in3d && !!window.EchoFoes?.ready;
     if (in3d) ctx.clearRect(0, 0, W, H);
     else {
       window.EchoDuel3D?.hide();
@@ -1291,7 +1304,8 @@
     if (a > 0.02) {
       ctx.strokeStyle = `rgba(220, 230, 255, ${a * 0.5})`;
       ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x, toY(h.top - 0.45)); ctx.lineTo(x, y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, toY(h.top - 0.45)); ctx.lineTo(x, y - (foes3d ? PX * 0.2 : 0)); ctx.stroke();
+      if (foes3d) { if (h.awake) glow(x, y, PX * 0.7, COL.danger, 0.16); return; }
       ctx.strokeStyle = `rgba(${COL.danger}, ${a})`;
       ctx.lineWidth = 2;
       const legs = h.awake ? Math.sin(clock * 16) * 0.1 : 0;
@@ -1307,7 +1321,7 @@
       ctx.fillStyle = `rgba(60, 14, 28, ${a})`;
       ctx.beginPath(); ctx.arc(x, y, PX * 0.16, 0, Math.PI * 2); ctx.fill();
     }
-    if (h.awake) eyes(x, y - PX * 0.03, COL.danger, PX * 0.05, PX * 0.035);
+    if (h.awake && !foes3d) eyes(x, y - PX * 0.03, COL.danger, PX * 0.05, PX * 0.035);
   }
 
   // A spider whose thread was cut: the two thread ends spring back, it drops, bounces,
@@ -1423,6 +1437,7 @@
 
   // a knocked-out owl: flat on its back, wings splayed, X eyes and circling stars, fading
   function drawKnockedOwl(h, x, y, a) {
+    if (foes3d) { if (h.ko === 'out') window.EchoFeel.daze(ctx, x, y - PX * 0.35, PX * 0.9, clock, Math.max(0, 1 - Math.max(0, h.koT - SPIDER_KO) / SPIDER_FADE)); return; }
     const fade = h.ko === 'out' ? Math.max(0, 1 - Math.max(0, h.koT - SPIDER_KO) / SPIDER_FADE) : 1;
     const vis = Math.max(0.6, a) * fade;
     if (vis < 0.02) return;
@@ -1459,6 +1474,7 @@
   };
 
   function drawOwl(h, x, y, a) {
+    if (foes3d && !h.ko) return;
     if (h.ko) { drawKnockedOwl(h, x, y, a); return; }
     const awake = h.state !== 'sleep';
     if (a > 0.02 || awake) {
