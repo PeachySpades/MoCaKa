@@ -12,6 +12,7 @@ import { World } from './world.js';
 import { Creatures } from './creatures.js';
 import { SoundScape } from './audio.js';
 import { UI } from './ui.js';
+import { Fx } from './fx.js';
 import { Painter, makeSection } from './paint.js';
 
 const ASSETS = 'assets/hollow/';
@@ -59,11 +60,12 @@ const ui = new UI(store);
 const input = new Input(canvas, ui);
 ui.bindInput(input, isTouch);
 document.body.classList.toggle('coarse', isTouch);
+if (window.EchoPrefs?.pad) Object.assign(window.EchoPrefs.pad, { 1: 'KeyE', 2: 'KeyQ', 3: 'KeyV', 4: 'KeyC', 5: 'Space', 8: 'KeyJ' });
 
 // ---------------------------------------------------------------------------
 async function load() {
   const loader = new GLTFLoader();
-  const files = ['layout.json', 'scatter.json', 'cave_sdf.bin', 'cave_light.bin', 'cave.glb', 'moka.glb', 'props.glb', 'hero.glb', 'creatures.glb'];
+  const files = ['layout.json', 'scatter.json', 'cave_sdf.bin', 'cave_light.bin', 'cave.glb', '../moka/moka2.glb', '../moka/moka2_extras.glb', '../fx/fx.glb', 'props.glb', 'hero.glb', 'creatures.glb'];
   let done = 0;
   const tick = (name) => { done++; ui.loading(done / files.length, name); };
   const get = async (f, kind) => {
@@ -76,9 +78,9 @@ async function load() {
     (e) => { tick(f); optional ? res(null) : rej(e); }));
   const layout = await get('layout.json', 'json');
   const scatter = await get('scatter.json', 'json').catch(() => { tick('scatter.json'); return null; });
-  const [litBuf, sdfBuf, cave, moka, props, hero, creatures] = await Promise.all([get('cave_light.bin'),
-    get('cave_sdf.bin'), gltf('cave.glb'), gltf('moka.glb', true), gltf('props.glb', true), gltf('hero.glb', true), gltf('creatures.glb', true)]);
-  return { layout, scatter, litBuf, sdfBuf, cave, moka, props, hero, creatures };
+  const [litBuf, sdfBuf, cave, moka, extras, fx, props, hero, creatures] = await Promise.all([get('cave_light.bin'),
+    get('cave_sdf.bin'), gltf('cave.glb'), gltf('../moka/moka2.glb', true), gltf('../moka/moka2_extras.glb', true), gltf('../fx/fx.glb', true), gltf('props.glb', true), gltf('hero.glb', true), gltf('creatures.glb', true)]);
+  return { layout, scatter, litBuf, sdfBuf, cave, moka, extras, fx, props, hero, creatures };
 }
 
 async function boot() {
@@ -117,7 +119,8 @@ async function boot() {
   const world = new World(scene, A, field, echo, sound);
   const bat = new Bat(field);
   bat.waterBox = world.waterBox;
-  const moka = new Moka(scene, A.moka);
+  const moka = new Moka(scene, A.moka, A.extras);
+  const fx = new Fx(scene, A.fx, field, camera);
   moka.rock = chunks;
   const creatures = new Creatures(scene, A, field, echo, sound, world);
   const rig = new CameraRig(camera, field, A.layout.guide);
@@ -125,7 +128,7 @@ async function boot() {
   rig.mode = store.get('view', 'third');
 
   const spawn = new THREE.Vector3(...A.layout.markers.spawn);
-  G = { A, chunks, section, field, echo, sound, world, bat, moka, creatures, rig, time: 0, hearts: 3, maxHearts: 3,
+  G = { A, chunks, section, field, echo, sound, world, bat, moka, creatures, rig, fx, hold: 0, time: 0, hearts: 3, maxHearts: 3,
         spawn, roost: spawn.clone(), state: 'title', seeds: new Set(store.get('seeds', [])), found: new Set(),
         glyphs: new Set(), journal: new Set(), finished: false, ended: false, hitT: 0 };
   applyQuality();
@@ -157,8 +160,8 @@ function start() {
   G.sound.start();
   // Moka wakes with a small squeak of their own: the first look at the cave
   G.wake = 0.9;
-  ui.toast('Squeak to see', 4);
-  ui.hint(isTouch ? 'Tap SQUEAK. Drag left to fly, right to look.' : 'Click to capture the mouse. F or click to squeak, hold for a long call.', 8);
+  ui.toast('Call out to see', 4);
+  ui.hint(ui.controls(), 9);
   ui.objective('Find the three singing stones');
   ui.setCam(G.rig.mode);
 }
@@ -188,10 +191,10 @@ function hurt(from, power = 1) {
   if (G.hitT > 0) return;
   G.hitT = 1.6;
   G.hearts -= 1;
-  G.rig.shake = 1;
-  G.moka.play('hit');
-  G.sound.hurt();
   const away = G.bat.pos.clone().sub(from).normalize();
+  G.rig.shake = 1; G.hold = 0.09; G.rig.kick?.(away, 1);
+  G.moka.react(away, G.bat, true);
+  G.fx.hit(G.bat.pos, away, 0xe27d6e, 0.9); G.sound.hurt(); window.EchoPrefs?.buzz('hit');
   G.bat.vel.addScaledVector(away, 9 * power);
   G.bat.bonk = 0.8;
   if (G.bat.state !== 'fly') G.bat.setState('fly');
@@ -221,11 +224,14 @@ function tick(dt) {
   const title = G.state === 'title';
   const paused = title || ui.isOpen();
   if (paused && !title) dt = 0;
+  // hit-stop: a contact holds for a few frames
+  if (G.hold > 0) { G.hold -= dt; dt *= 0.07; }
   G.time += dt;
   echoUniforms.uTime.value = G.time;
-  const { bat, rig, echo, world, creatures, moka, sound } = G;
+  const { bat, rig, echo, world, creatures, moka, sound, fx } = G;
 
   if (!paused) {
+    if (G.later && (G.later.t -= dt) <= 0) { const f = G.later.f; G.later = null; f(); }
     input.update();
     // events
     for (const e of input.take()) {
@@ -266,20 +272,33 @@ function tick(dt) {
     }
     bat.update(dt, intent);
     for (const e of bat.events) {
-      if (e === 'bonk') { moka.play('hit'); rig.shake = Math.min(1, bat.bonkPower / 12); sound.bonk(bat.pos, bat.bonkPower); creatures.noise(bat.pos, 18); }
+      if (e === 'bonk') { const n = bat.bonkN.clone().negate(); moka.react(n, bat, bat.bonkPower > 13); fx.puff(bat.pos.clone().addScaledVector(n, -0.3), n, 12, 2.2); G.hold = 0.04; window.EchoPrefs?.buzz('tap'); rig.shake = Math.min(1, bat.bonkPower / 12); sound.bonk(bat.pos, bat.bonkPower); creatures.noise(bat.pos, 18); }
       if (e === 'land' || e === 'hang') { moka.play(e === 'hang' ? 'hang_grab' : 'land'); sound.land(bat.pos); if (e === 'hang') G.roost.copy(bat.pos); }
       if (e === 'takeoff') { moka.play('takeoff'); sound.flapBurst(bat.pos); }
-      if (e === 'splash') sound.splash(bat.pos);
+      if (e === 'splash') { sound.splash(bat.pos); fx.ripple(new THREE.Vector3(bat.pos.x, world.waterBox.y + 0.03, bat.pos.z), 1.8); }
     }
     bat.events.length = 0;
+    // a boost starts with one big stroke and a ring of pushed air
+    const boosting = bat.state === 'fly' && intent.boost && bat.speed > 4;
+    if (boosting && !G.boosted) { moka.play('boost', 1.2); fx.gust(bat.pos, bat.heading); window.EchoPrefs?.buzz('tap'); } G.boosted = boosting;
+    // water answers wings passing close over it
+    const wb = world.waterBox, low = wb && bat.pos.x > wb.min.x && bat.pos.x < wb.max.x && bat.pos.z > wb.min.z && bat.pos.z < wb.max.z ? bat.pos.y - wb.y : 9;
+    if (low < 2.4 && bat.state === 'fly' && (G.ripT = (G.ripT || 0) - dt) <= 0) { G.ripT = 0.16 + low * 0.10; fx.ripple(new THREE.Vector3(bat.pos.x, wb.y + 0.03, bat.pos.z), 0.8 + 0.9 * (1 - low / 2.4)); }
     // a charged call shows a meter
     ui.charge(input.squeakCharge());
+    // is there rock to hold, or something to bite, right here?
+    if ((G.ctxT = (G.ctxT || 0) - dt) <= 0) {
+      G.ctxT = 0.12; const p = bat.pos, fly = bat.state === 'fly';
+      ui.context({ grab: fly && bat.speed < 7 && G.field.dist(p.x, p.y, p.z) > -1.3, hang: !fly, bite: creatures.near?.(p, 2.6) });
+    }
     if (G.wake > 0 && (G.wake -= dt) <= 0) squeak('chirp');
     if (G.hitT > 0) G.hitT -= dt;
   }
 
   echoUniforms.uMoka.value.set(bat.pos.x, bat.pos.y, bat.pos.z, 4.5);
   moka.update(dt, bat, rig.mode, G.time, title ? 9 : rig.near);
+  if (moka.hands?.[0]) { const k = bat.state === 'fly' && rig.mode !== 'first' ? Math.max(0, Math.min(1, (bat.speed - 8) / 6)) : 0; fx.air(moka.hands.map((b) => (k ? b.getWorldPosition(new THREE.Vector3()) : null)), k); }
+  fx.update(dt, renderer.domElement.height);
   world.update(dt, G.time, bat, camera);
   creatures.update(dt, G.time, bat, (from, p) => hurt(from, p), G.state === 'play' && !paused);
   if (title && (G.titlePing = (G.titlePing ?? 1.2) - dt) <= 0) { G.titlePing = 6; echo.emit(bat.pos.clone().addScaledVector(bat.heading, 0.2), 'chirp', G.time); moka.play('squeak'); }
@@ -304,16 +323,22 @@ function squeak(kind) {
   moka.play(kind === 'call' ? 'call' : 'squeak');
   sound.squeak(kind, origin);
   sound.echoReturns(origin, kind, G.time);
+  G.fx.call(origin, kind, KINDS[kind].speed); window.EchoPrefs?.buzz('echo');
   creatures.noise(origin, KINDS[kind].noise);
   world.onPing(origin, kind);
 }
 
 function bite() {
-  G.moka.play('bite');
-  G.sound.bite(G.bat.pos);
-  G.creatures.bite(G.bat.pos, G.bat.heading, () => {
-    G.hearts = Math.min(G.maxHearts, G.hearts + 1); ui.updateHud(G); ui.toast('Crunchy. +1 heart', 1.6);
-  });
+  const { bat, moka, fx } = G; if (G.biteT > G.time) return; G.biteT = G.time + 0.42;
+  const fly = bat.state === 'fly', dir = bat.heading.clone(), at = bat.pos.clone().addScaledVector(dir, 0.62);
+  if (fly) { moka.play('bite_lunge', 1.15); bat.vel.addScaledVector(dir, 5.5); } else moka.play('bite');
+  // the jaws meet five frames in: teeth, sound and result land together
+  G.later = { t: 0.13, f: () => {
+    at.copy(bat.pos).addScaledVector(bat.heading, 0.62); fx.bite(at, bat.heading); G.sound.bite(bat.pos);
+    const got = G.creatures.bite(bat.pos, bat.heading, () => { G.hearts = Math.min(G.maxHearts, G.hearts + 1); ui.updateHud(G); ui.toast('Crunchy. One heart back', 1.6); });
+    if (got === 'hush') { G.hold = 0.1; G.rig.shake = 0.6; fx.hit(at, bat.heading, 0xedb158, 1.3); G.sound.bonk(bat.pos, 12); G.sound.hushWake(at); bat.vel.addScaledVector(bat.heading, -9); G.hitT = Math.max(G.hitT, 0.8); window.EchoPrefs?.buzz('bite'); ui.toast('It lets go and slinks away', 2.4); }
+    else if (got) { fx.puff(at, bat.heading, 10, 2.5); window.EchoPrefs?.buzz('tap'); }
+  } };
 }
 
 function setCam(m) { G.rig.setMode(m); store.set('view', m); ui.setCam(m); }

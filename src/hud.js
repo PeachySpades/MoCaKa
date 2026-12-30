@@ -6,7 +6,7 @@
   'use strict';
   const P = window.EchoPrefs, I = window.EchoIcon, TAU = Math.PI * 2;
   const C = { ink: '240, 234, 224', teal: '143, 227, 210', amber: '237, 177, 88', rose: '226, 125, 110', dark: '6, 10, 16' };
-  const HEAD = '"Marcellus", "Palatino Linotype", Georgia, serif', TEXT = '"Alegreya Sans", "Segoe UI", system-ui, sans-serif';
+  const HEAD = '"Marcellus", "Palatino Linotype", Georgia, serif', TEXT = '"Echo Numerals", "Alegreya Sans", "Segoe UI", system-ui, sans-serif';
   const probe = document.createElement('div');
   probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;left:0;top:0;padding:max(12px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))';
   document.documentElement.append(probe);
@@ -100,7 +100,7 @@
     const al = a * (out ? 0.34 : 1), cx = x + s, seg = TAU / win; g.beginPath(); g.arc(cx, y, s * 0.92, 0, TAU); g.fillStyle = `rgba(${C.dark}, ${0.5 * al})`; g.fill();
     for (let k = 0; k < win; k++) { g.beginPath(); g.arc(cx, y, s, -Math.PI / 2 + (k + 0.07) * seg, -Math.PI / 2 + (k + 0.93) * seg); g.strokeStyle = k < score ? `rgba(${rgb}, ${al})` : `rgba(${C.ink}, ${0.25 * al})`; g.lineWidth = k < score ? s * 0.2 : s * 0.1; g.stroke(); }
     I?.draw(g, 'bat', cx, y, s * 1.32, `rgba(${rgb}, ${al})`, 2);
-    const tx = x + s * 2.45; let w = title(g, String(score), tx, y - (name || wv ? s * 0.34 : -1), s * 1.3, { a: al });
+    const tx = x + s * 2.45; let w = text(g, String(score), tx, y - (name || wv ? s * 0.34 : -1), s * 1.3, { a: al });
     if (badge) badge(tx + w + s * 0.75, y - s * 0.4, s * 0.42);
     if (wv) { wave(g, tx, y + s * 0.62, wv.w, s * 0.72, wv.n, wv.max, { a: al, color: rgb, endless: wv.endless, low: me && wv.n < 1 }); w = Math.max(w, wv.w); }
     if (name) w = Math.max(w, text(g, name, tx + (wv ? wv.w + s * 0.4 : 0), y + s * 0.62, s * 0.86, { a: 0.8 * al }) + (wv ? wv.w + s * 0.4 : 0));

@@ -1,25 +1,38 @@
 // HUD, menus, touch buttons and settings for The Hollow.
 const $ = (id) => document.getElementById(id);
-const CAM_NAMES = { side: 'Side view', third: 'Third person', first: 'First person' };
+const CAM_NAMES = { side: 'From the side', third: 'From behind', first: "Moka's eyes" };
+const Prefs = window.EchoPrefs, icon = (n, on = '') => `<svg class="i ${on}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+// the same keys and pad buttons everywhere they are named
+const KEY = { fly: ['WASD', 'Stick'], call: ['F', 'A'], grab: ['E', 'B'], bite: ['Q', 'X'], up: ['Space', 'RB'], down: ['C', 'LB'], boost: ['Shift', 'RT'] };
+const cap = (k) => `<kbd>${KEY[k][Prefs.device === 'pad' ? 1 : 0]}</kbd>`;
 
 export class UI {
   constructor(store) {
     this.store = store;
     this.timers = {};
+    this.showHud(false);
   }
   loading(f, name) {
     $('loadbar').querySelector('i').style.width = Math.round(f * 100) + '%';
-    $('loadbar').querySelector('span').textContent = f >= 1 ? 'Ready' : 'Loading ' + name + '…';
+    $('loadbar').querySelector('span').textContent = 'Waking the cave';
   }
   ready(cb) {
-    const b = $('start'); b.disabled = false; b.focus();
+    const b = $('start'); b.disabled = false; $('loadbar').classList.add('done'); b.focus();
     b.onclick = () => { $('title').hidden = true; cb(); };
   }
   error(msg) { $('loadbar').querySelector('span').textContent = 'Could not load: ' + msg; }
-  showHud(on, touch) {
-    $('hud').hidden = !on;
-    $('touch').hidden = !(on && touch);
-    document.body.classList.toggle('touch', !!touch);
+  showHud(on) {
+    this.on = on;
+    const paint = () => { const t = this.on && Prefs.touch; $('hud').hidden = $('corner').hidden = !this.on; $('touch').hidden = !t; document.body.classList.toggle('touch', Prefs.touch); };
+    paint(); if (!this.sub) this.sub = Prefs.on(paint);
+  }
+  // a line of HUD that has something new to say comes up, then rests again
+  wake(id, secs = 4) { const e = $(id); e.classList.add('now'); clearTimeout(this.timers[id]); this.timers[id] = setTimeout(() => e.classList.remove('now'), secs * 1000); }
+  // what can be done right here: the matching button or key appears
+  context(c) {
+    const id = c.bite ? 'bite' : c.grab ? 'grab' : c.hang ? 'hang' : ''; if (id === this.ctx) return; this.ctx = id;
+    $('t-perch').classList.toggle('can', !!(c.grab || c.hang)); $('t-bite').classList.toggle('can', !!c.bite);
+    const p = $('prompt'); p.classList.toggle('on', id === 'bite' || id === 'grab'); if (id === 'bite') p.innerHTML = cap('bite') + 'Bite'; if (id === 'grab') p.innerHTML = cap('grab') + 'Hold on';
   }
   isOpen() { return !$('pause').hidden || !$('journal').hidden || !$('end').hidden || !$('title').hidden; }
 
@@ -45,7 +58,7 @@ export class UI {
     $('journal-btn').onclick = () => { this.pause(false); this.journal(this._G); };
     $('jclose').onclick = () => { $('journal').hidden = true; };
     document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement && !$('hud').hidden && !this.isOpen() && !touch) this.pause(true);
+      if (!document.pointerLockElement && !$('hud').hidden && !this.isOpen() && Prefs.device === 'keys') this.pause(true);
     });
   }
   showStick(x, y) { const s = $('stick'); s.style.display = 'block'; s.style.left = x + 'px'; s.style.top = y + 'px'; s.firstElementChild.style.transform = ''; }
@@ -72,11 +85,11 @@ export class UI {
   }
   pause(on) {
     $('pause').hidden = !on;
-    if (on) document.exitPointerLock?.();
+    if (on) { document.exitPointerLock?.(); $('resume').focus(); }
   }
   setCam(m) {
     for (const b of $('viewseg').children) b.classList.toggle('on', b.dataset.v === m);
-    const l = $('camlabel'); l.textContent = CAM_NAMES[m] + (document.body.classList.contains('coarse') ? '' : '  ·  V to switch');
+    const l = $('camlabel'); l.textContent = CAM_NAMES[m];
     l.classList.add('on'); clearTimeout(this.timers.cam);
     this.timers.cam = setTimeout(() => l.classList.remove('on'), 2200);
   }
@@ -86,10 +99,12 @@ export class UI {
   }
   hint(msg, secs = 6) {
     if (/[?&]nohints/.test(location.search)) return;
-    const h = $('hint'); h.textContent = msg; h.style.opacity = 1;
+    const h = $('hint'); h.innerHTML = msg; h.style.opacity = 1;
     clearTimeout(this.timers.hint); this.timers.hint = setTimeout(() => { h.style.opacity = 0; }, secs * 1000);
   }
-  objective(msg) { $('objective').textContent = msg; }
+  objective(msg) { $('objective').textContent = msg; this.wake('objective', 7); }
+  // how to fly, for whatever is in the player's hands
+  controls() { return Prefs.touch ? `<span>${icon('body')}Left thumb flies, right thumb looks</span><span>${icon('echo')}Hold for a long call</span>` : `<span>${cap('fly')}Fly</span><span>${cap('up')}${cap('down')}Up and down</span><span>${cap('call')}Call</span><span>${cap('boost')}Fast</span>`; }
   discovery(name, text) {
     const d = $('discovery'); d.querySelector('b').textContent = name; d.querySelector('p').textContent = text;
     d.classList.add('on'); clearTimeout(this.timers.disc);
@@ -106,16 +121,19 @@ export class UI {
   }
   updateHud(G) {
     this._G = G;
-    $('glyphs').innerHTML = ['falls', 'garden', 'crown'].map((g, i) => `<i class="${G.glyphs.has(g) ? 'on' : ''}">${'ᚠᚢᚦ'[i]}</i>`).join('');
-    $('seeds').textContent = `✦ ${G.seeds.size} / ${G.A.layout.starseeds.length}`;
-    $('hearts').textContent = '♥'.repeat(Math.max(0, G.hearts)) + '♡'.repeat(Math.max(0, G.maxHearts - G.hearts));
+    const found = G.glyphs.size + '/' + G.seeds.size, hp = G.hearts;
+    $('glyphs').innerHTML = ['falls', 'garden', 'crown'].map((g) => icon('glyph', G.glyphs.has(g) ? 'on' : '')).join('');
+    $('seeds').innerHTML = icon('seed') + `${G.seeds.size} / ${G.A.layout.starseeds.length}`;
+    $('hearts').innerHTML = Array.from({ length: G.maxHearts }, (_, i) => `<svg class="i ${i < hp ? 'on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path fill="${i < hp ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.4" d="M12 19.6C6.3 15.7 3.5 12.4 3.7 8.9 3.9 5.700 8.700 3.900 12 8c2.300-3.700 7.800-2.700 8.300 1 .5 3.700-2.900 7-8.300 10.600z"/></svg>`).join('');
+    if (found !== this.found) { this.found = found; this.wake('finds', 6); }
+    if (hp !== this.hp) { if (hp < this.hp) { const h = $('hearts'); h.classList.remove('hurt'); void h.offsetWidth; h.classList.add('hurt'); } this.hp = hp; this.wake('hearts', hp <= 1 ? 9999 : 6); }
   }
   journal(G) {
     if (!G) return;
     const list = $('jlist');
     list.innerHTML = G.A.layout.discoveries.map((d) => G.journal.has(d.name)
       ? `<li><b>${d.name}</b><small>${d.text}</small></li>`
-      : `<li class="unknown"><b>???</b><small>Somewhere in the dark.</small></li>`).join('') +
+      : `<li class="unknown"><b>Not found yet</b><small>Somewhere in the dark.</small></li>`).join('') +
       `<li><b>Starseeds</b><small>${G.seeds.size} of ${G.A.layout.starseeds.length} found. They hide where you don't usually look.</small></li>`;
     $('journal').hidden = false;
     document.exitPointerLock?.();

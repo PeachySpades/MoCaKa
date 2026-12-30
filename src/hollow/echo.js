@@ -253,9 +253,9 @@ export function echoify(mat, opts = {}) {
           vec3 hr = normalize(cross(V, vec3(0.0, 1.0, 0.0)) + vec3(1e-4));
           vec3 hk = normalize(V * 0.55 + vec3(0.0, 0.85, 0.0) + hr * 0.45);
           float key = clamp(dot(wN, hk) * 0.6 + 0.4, 0.0, 1.0);
-          reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.60, 0.66, 0.92) * (0.10 + 0.55 * key * key);
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.86, 0.74, 0.70) * (0.12 + 0.62 * key * key);
           float up = clamp(wN.y * 0.6 + 0.4, 0.0, 1.0);
-          totalEmissiveRadiance += vec3(0.34, 0.52, 0.86) * pow(1.0 - clamp(dot(wN, V), 0.0, 1.0), 3.0) * (0.12 + 0.5 * up);` : ''}
+          totalEmissiveRadiance += vec3(0.34, 0.46, 0.62) * pow(1.0 - clamp(dot(wN, V), 0.0, 1.0), 3.0) * (0.12 + 0.5 * up);` : ''}
           ${glow ? `
           #ifdef USE_COLOR_ALPHA
             // living light: always breathing a little, flaring as sound washes over it

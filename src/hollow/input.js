@@ -49,7 +49,7 @@ export class Input {
     // mouse
     const c = this.canvas;
     c.addEventListener('mousedown', (e) => {
-      if (!this.enabled || this.isTouch) return;
+      if (!this.enabled || window.EchoPrefs?.touch) return;
       if (!this.locked && !this.noLock) {
         // some embedded pages refuse mouse capture: fall back to dragging to look
         try { const r = c.requestPointerLock(); r?.catch?.(() => { this.noLock = true; }); } catch { this.noLock = true; }
@@ -128,9 +128,11 @@ export class Input {
   update() {
     const k = this.keys;
     const ax = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
+    const pad = window.EchoPrefs?.device === 'pad' ? window.EchoPrefs.stick : null;   // (analogue flight, right stick looks)
+    if (pad) { this.look.dx += pad.lx * 13; this.look.dy += pad.ly * 9; }
     const ay = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
-    this.move.x = ax || this.touchMove.x;
-    this.move.y = ay || this.touchMove.y;
+    this.move.x = (pad && pad.x) || ax || this.touchMove.x;
+    this.move.y = (pad && -pad.y) || ay || this.touchMove.y;
     this.vert = ((k.has('Space') ? 1 : 0) - (k.has('KeyC') || k.has('ControlLeft') ? 1 : 0)) || this.touchVert;
     this.boost = k.has('ShiftLeft') || k.has('ShiftRight') || this.touchBoost;
     this.freeLook = k.has('AltLeft') || !!this.freeLookMouse;

@@ -31,7 +31,7 @@
   // attacks: a dash bites any monster it touches; the wing slash swats everything in an arc in front
   const BITE_GRACE = 0.12, SLASH_R = 1.25, SLASH_ARC = Math.PI * 5 / 6, SLASH_TIME = 0.22, SLASH_COOLDOWN = 0.5;
   // both attacks show the battle's big chomp (src/chomp.js); a slash snaps a little faster
-  const BITE_PULL = 0.2, SLASH_PULL = 0.14, CHOMP_TAIL = 0.75;
+  const BITE_PULL = 0.05, SLASH_PULL = 0.09, CHOMP_TAIL = 0.75;
 
   const COL = {
     bg: '#05060d',
@@ -44,8 +44,9 @@
     crystal: '150, 240, 255',
     checkpoint: '255, 196, 120',   // a warm lantern glow
     heart: '255, 107, 138',
-    moka: '#8b6cff',
+    moka: '#a993d6',
   };
+  for (const k in COL) if (COL[k][0] !== '#') COL[k] = window.EchoHud.mute(COL[k], 0.66);   // (glow that belongs in a cave)
 
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
@@ -71,6 +72,10 @@
         master.gain.value = muted ? 0 : 1;
         master.connect(ac.destination);
         sfxBus = ac.createGain(); sfxBus.connect(master);
+        // a short stone room behind every effect
+        const len = Math.floor(ac.sampleRate * 1.1), ir = ac.createBuffer(2, len, ac.sampleRate);
+        for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); let low = 0; for (let i = 0; i < len; i++) { const f = i / len; low += ((Math.random() * 2 - 1) - low) * (0.55 - 0.42 * f); q[i] = low * (1 - f) ** 3.2 * (i < 700 ? i / 700 : 1); } }
+        const room = ac.createConvolver(), wet = ac.createGain(); room.buffer = ir; wet.gain.value = 0.30; sfxBus.connect(room); room.connect(wet); wet.connect(master);
         musicBus = ac.createGain(); musicBus.gain.value = 0.55; musicBus.connect(master);
         noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate);
         const d = noiseBuf.getChannelData(0);
@@ -133,7 +138,7 @@
   const sfx = {
     squeak() { tone(2300, 3600, 0.08, 'sine', 0.1); tone(2300, 3600, 0.08, 'sine', 0.03, 0.22); },
     moth() { tone(880, 1320, 0.14, 'triangle', 0.1); tone(1320, 1760, 0.18, 'triangle', 0.07, 0.08); },
-    hurt() { tone(240, 70, 0.3, 'square', 0.07); },
+    hurt() { tone(150, 48, 0.22, 'sine', 0.22); hiss(0.05, 0.12, 1200, undefined, sfxBus, 'bandpass'); tone(1500, 620, 0.20, 'triangle', 0.06, 0.03); tone(1580, 640, 0.18, 'sine', 0.03, 0.05); },
     wake() { tone(320, 160, 0.25, 'sawtooth', 0.035); },
     crash() { tone(180, 40, 0.35, 'triangle', 0.12); hiss(0.4, 0.08, 400, undefined, sfxBus, 'lowpass'); },
     empty() { tone(260, 180, 0.12, 'sine', 0.06); },
@@ -149,15 +154,16 @@
     chomp() { tone(420, 90, 0.16, 'square', 0.09); tone(300, 60, 0.18, 'square', 0.07, 0.12); hiss(0.08, 0.1, 2000); },
     // a monster hit by the BITE button: a hard little thwack
     // the BITE button: a quick lunge whoosh and a sharp snap of teeth (a lighter bigChomp)
-    slash() { hiss(0.1, 0.09, 1600, undefined, sfxBus, 'bandpass'); tone(1800, 300, 0.05, 'square', 0.1, 0.08); hiss(0.05, 0.14, 4000, ac && ac.currentTime + 0.08); },
-    swat() { tone(520, 110, 0.12, 'square', 0.08); hiss(0.06, 0.12, 1500); },
-    slurp() { tone(300, 1400, 0.3, 'sine', 0.08); },
-    dash() { tone(900, 260, 0.14, 'sawtooth', 0.045); hiss(0.18, 0.09, 1800, undefined, sfxBus, 'bandpass'); },
-    burp() { tone(140, 90, 0.28, 'sawtooth', 0.06); tone(110, 70, 0.2, 'sawtooth', 0.04, 0.12); },
+    slash() { hiss(0.09, 0.10, 1500, undefined, sfxBus, 'bandpass'); hiss(0.025, 0.20, 3800, ac && ac.currentTime + 0.075); tone(420, 150, 0.07, 'triangle', 0.10, 0.075); },
+    swat() { tone(210, 70, 0.12, 'sine', 0.18); hiss(0.05, 0.14, 1700, undefined, sfxBus, 'bandpass'); tone(620, 240, 0.08, 'triangle', 0.05, 0.01); },
+    slurp() { hiss(0.18, 0.07, 700, undefined, sfxBus, 'bandpass'); tone(260, 520, 0.18, 'sine', 0.05); },
+    dash() { hiss(0.22, 0.13, 900, undefined, sfxBus, 'bandpass'); hiss(0.10, 0.06, 2600, ac && ac.currentTime + 0.03, sfxBus, 'bandpass'); tone(240, 90, 0.16, 'sine', 0.09); },
+    burp() { tone(118, 84, 0.16, 'triangle', 0.06); },
     win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.22, 'triangle', 0.1, i * 0.11)); tone(1047, 1050, 0.6, 'sine', 0.06, 0.44); },
+    clash() { hiss(0.03, 0.22, 2800); tone(170, 48, 0.24, 'sine', 0.26); tone(523, 516, 0.45, 'triangle', 0.07); tone(698, 690, 0.40, 'triangle', 0.05, 0.004); hiss(0.14, 0.10, 800, undefined, sfxBus, 'bandpass'); },
     // battle
-    stun() { for (let k = 0; k < 4; k++) tone(700 - k * 60, 900 - k * 60, 0.09, 'triangle', 0.06, k * 0.08); },
-    block() { tone(1200, 1180, 0.25, 'sine', 0.08); tone(1800, 1790, 0.2, 'sine', 0.05, 0.02); hiss(0.1, 0.05, 3000); },
+    stun() { tone(180, 60, 0.18, 'sine', 0.18); for (let k = 0; k < 5; k++) tone(1240 - k * 130, 1100 - k * 120, 0.16, 'sine', 0.055 - k * 0.007, 0.02 + k * 0.06); tone(622, 610, 0.5, 'triangle', 0.035, 0.04); },
+    block() { hiss(0.03, 0.10, 3200); tone(392, 388, 0.5, 'triangle', 0.09); tone(1177, 1170, 0.35, 'sine', 0.05, 0.005); tone(110, 60, 0.12, 'sine', 0.14); },
     power() { [660, 880, 1100, 1320].forEach((f, i) => tone(f, f * 1.02, 0.1, 'square', 0.035, i * 0.05)); },
     beep() { tone(880, 880, 0.12, 'square', 0.05); },
     go() { tone(1320, 1320, 0.3, 'square', 0.06); tone(660, 660, 0.3, 'square', 0.04); },
@@ -166,18 +172,13 @@
     jump() { tone(320, 760, 0.16, 'sine', 0.07); tone(480, 1100, 0.12, 'triangle', 0.03, 0.03); },
     land() { tone(180, 90, 0.1, 'triangle', 0.07); hiss(0.08, 0.05, 700, undefined, sfxBus, 'lowpass'); },
     // a bite that snaps on empty air: a fast swish and a hollow clack
-    whiff() { hiss(0.14, 0.08, 2600, undefined, sfxBus, 'bandpass'); tone(520, 300, 0.06, 'square', 0.03, 0.1); },
+    whiff() { hiss(0.16, 0.10, 2200, undefined, sfxBus, 'bandpass'); hiss(0.02, 0.10, 3000, ac && ac.currentTime + 0.08); },
     beam() { tone(2400, 300, 0.35, 'sawtooth', 0.07); tone(1600, 200, 0.3, 'square', 0.04, 0.02); hiss(0.25, 0.08, 3000); },
     warn() { tone(90, 60, 1.2, 'sawtooth', 0.05); hiss(1.2, 0.05, 300, undefined, sfxBus, 'lowpass'); },
     // the dash-bite: a whoosh in, a hard snap of teeth, then a meaty crunch (duel.js)
-    bigChomp() {
-      hiss(0.16, 0.12, 1400, undefined, sfxBus, 'bandpass'); tone(500, 1400, 0.12, 'sawtooth', 0.04);
-      tone(1800, 300, 0.05, 'square', 0.12, 0.11); hiss(0.05, 0.18, 4000, ac && ac.currentTime + 0.11);
-      tone(160, 45, 0.3, 'square', 0.11, 0.13); tone(95, 40, 0.35, 'triangle', 0.14, 0.13);
-      for (let k = 0; k < 4; k++) hiss(0.06, 0.1 - k * 0.018, 900 + k * 500, ac && ac.currentTime + 0.17 + k * 0.055, sfxBus, 'bandpass');
-    },
+    bigChomp() { hiss(0.05, 0.08, 1200, undefined, sfxBus, 'bandpass'); const t0 = ac && ac.currentTime + 0.05; hiss(0.022, 0.30, 3600, t0); hiss(0.05, 0.20, 1500, t0, sfxBus, 'bandpass'); tone(140, 42, 0.26, 'sine', 0.30, 0.05); tone(360, 120, 0.08, 'triangle', 0.13, 0.05); for (let k = 0; k < 3; k++) hiss(0.045, 0.10 - k * 0.028, 700 + k * 420, ac && ac.currentTime + 0.10 + k * 0.045, sfxBus, 'bandpass'); tone(311, 300, 0.7, 'sine', 0.03, 0.08); },
     // echo parry: a bright metallic ting with a rising shimmer (duel.js)
-    parry() { tone(2600, 2500, 0.3, 'triangle', 0.09); tone(3900, 3850, 0.22, 'sine', 0.06, 0.01); tone(1300, 2600, 0.12, 'square', 0.04); hiss(0.08, 0.08, 5000); },
+    parry() { hiss(0.02, 0.14, 5200); tone(1568, 1560, 0.55, 'sine', 0.10); tone(2349, 2340, 0.42, 'sine', 0.055, 0.01); tone(3136, 3120, 0.30, 'sine', 0.03, 0.02); tone(784, 1568, 0.10, 'triangle', 0.05); tone(120, 70, 0.10, 'sine', 0.12); },
     // special power-ups (duel.js): fireball whoosh and burst, thunder crack, stone wall, ice, twister, ghost
     fire() { hiss(0.35, 0.12, 900, undefined, sfxBus, 'bandpass'); tone(320, 120, 0.3, 'sawtooth', 0.05); tone(900, 300, 0.2, 'triangle', 0.04); },
     boom() { tone(150, 40, 0.4, 'square', 0.09); hiss(0.45, 0.14, 700, undefined, sfxBus, 'lowpass'); hiss(0.12, 0.08, 3000); },
@@ -485,6 +486,7 @@
     moka.dashT = DASH_TIME;
     moka.biteT = DASH_TIME + BITE_GRACE;
     moka.dashCd = DASH_COOLDOWN;
+    window.EchoFeel.spawn('puff', moka.x, moka.y, { ang: Math.atan2(uy, ux) });
     sfx.dash();
   }
 
@@ -538,8 +540,9 @@
     h.bounced = false;
     if (h.kind === 'owl') h.state = 'ko';
     stats.kos++;
-    shake = Math.max(shake, 0.15);
-    burst(h.x, h.y, h.kind === 'owl' ? '200, 160, 110' : COL.danger, 14);
+    const ang = Math.atan2(h.y - moka.y, h.x - moka.x), rgb = h.kind === 'owl' ? '214, 178, 128' : COL.danger;
+    window.EchoFeel.contact('bite', { ang, mine: true }); window.EchoFeel.spawn('hit', h.x, h.y, { ang, rgb });
+    burst(h.x, h.y, rgb, 8);
     if (how === 'bite') {
       chomps.push({ ang: Math.atan2(h.y - moka.y, h.x - moka.x), t: 0, pull: BITE_PULL });
       pop(h.x, h.y - 0.7, 'CHOMP!', '255, 226, 120');
@@ -586,8 +589,8 @@
     const dx = moka.x - fromX, dy = moka.y - fromY, d = Math.hypot(dx, dy) || 1;
     moka.vx = (dx / d) * 5;
     moka.vy = (dy / d) * 5;
-    shake = 0.35;
-    burst(moka.x, moka.y, COL.danger, 14);
+    window.EchoFeel.contact('hurt', { ang: Math.atan2(dy, dx), mine: true }); window.EchoFeel.spawn('hit', moka.x, moka.y, { ang: Math.atan2(dy, dx), rgb: COL.danger });
+    burst(moka.x, moka.y, COL.danger, 8);
     sfx.hurt();
     if (moka.hearts <= 0) endGame(false, 'hearts');
   }
@@ -686,6 +689,7 @@
   function endCave(won) {
     if (won) {
       const allMoths = stats.moths === L.moths.length;
+      setCast([{ look: myLook(), pose: 'victory' }]);
       const spare = moka.echoes >= L.def.spare;
       const stars = 1 + (allMoths ? 1 : 0) + (spare ? 1 : 0);
       const key = 'echo-caves-best-' + levelIndex;
@@ -694,7 +698,8 @@
       const last = levelIndex >= window.ECHO_LEVELS.length - 1;
       store.set('echo-caves-next', last ? 0 : levelIndex + 1);
       $('end-title').textContent = last ? 'You escaped all three caves!' : `Cave ${levelIndex + 1} cleared!`;
-      $('end-stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+      $('end-stars').textContent = '';
+      $('end-stars').innerHTML = [0, 1, 2].map((i) => `<svg class="${i < stars ? 'got' : ''}" aria-hidden="true"><use href="#i-moth"/></svg>`).join('');
       $('end-stars').setAttribute('aria-label', stars + ' of 3 stars');
       $('end-detail').innerHTML =
         `<li class="got">Found the exit${last ? ' of the last cave' : `. Next: ${window.ECHO_LEVELS[levelIndex + 1].name}`}</li>` +
@@ -702,8 +707,9 @@
         `<li class="${spare ? 'got' : ''}">Echoes left ${moka.echoes}, need ${L.def.spare}</li>` +
         (L.hearts.length ? `<li>Hidden hearts found ${L.hearts.filter((h) => h.got).length} of ${L.hearts.length}</li>` : '');
     } else {
+      setCast([{ look: myLook(), pose: 'defeat' }]);
       $('end-title').textContent = 'Moka needs a rest';
-      $('end-stars').textContent = '☆☆☆';
+      $('end-stars').textContent = '';
       $('end-stars').setAttribute('aria-label', 'No stars');
       $('end-detail').innerHTML = `<li>Squeak less near sleeping things, or fly past before they wake.</li>` +
         (checkpoint ? `<li>Back at the checkpoint you get full hearts and keep the moths found before it.</li>` : '');
@@ -714,6 +720,7 @@
     const dist = runDistance();
     const best = Math.max(dist, store.get('echo-caves-run-best') || 0);
     const isBest = dist >= best && dist > 0;
+    setCast([{ look: myLook(), pose: won || isBest ? 'victory' : 'defeat' }]);
     store.set('echo-caves-run-best', best);
     $('end-title').textContent = won ? 'You flew the whole tunnel!'
       : endReason === 'dark' ? 'Caught by the dark' : 'Moka needs a rest';
@@ -752,7 +759,6 @@
     if (moka.dashT > 0) {
       // dashing: no steering, just the burst (and a trail of sparks)
       moka.dashT -= dt;
-      if (Math.random() < 0.7) particles.push({ x: moka.x, y: moka.y, vx: 0, vy: 0, life: 0.3, rgb: '139, 108, 255' });
     } else if (ix || iy) {
       moka.vx += ix * ACCEL * dt;
       moka.vy += iy * ACCEL * dt;
@@ -1038,12 +1044,12 @@
   const DECO_CYAN = '120, 235, 255', DECO_VIOLET = '175, 125, 255';
   function render() {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    const sx = shake > 0 ? (Math.random() - 0.5) * shake * 18 : 0;
-    const sy = shake > 0 ? (Math.random() - 0.5) * shake * 18 : 0;
+    const kc = window.EchoFeel.camera(), jolt = shake * 11 * (Prefs_()?.get('motion') ?? 1);   // (a blow pushes the view along it and springs back)
+    const sx = (Math.random() - 0.5) * jolt - kc.x * PX, sy = (Math.random() - 0.5) * jolt - kc.y * PX;
     // In 3D the rock is drawn by view3d.js underneath; this canvas then only
     // carries the creatures, rings, sparks and HUD, lined up with the 3D cave.
     const in3d = !!L && view3d && !!window.EchoCave3D && window.EchoCave3D.render({
-      W, H, PX, cam, shake: { x: sx, y: sy }, level: L, near: nearGlow, moka, clock,
+      W, H, PX, cam, shake: { x: sx, y: sy }, level: L, near: nearGlow, moka: Object.assign(moka, { calls: stats.squeaks }), clock,
       bg: CAVE_BG, wall: COL.wall, fill: COL.wallFill, mokaColor: COL.moka, mokaR: MOKA_R, look: mokaLook(),
       // the bursting crystals, drawn among the ordinary ones (only some ceiling crystals are loose)
       hazards: L ? shardViews() : [],
@@ -1196,17 +1202,10 @@
     }
 
     // Sound rings
-    for (const ring of rings) {
-      const f = 1 - ring.r / RING_MAX;
-      ctx.strokeStyle = `rgba(${COL.wall}, ${f * 0.9})`;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(toX(ring.x), toY(ring.y), ring.r * PX, 0, Math.PI * 2); ctx.stroke();
-      if (ring.r > 0.8) {
-        ctx.strokeStyle = `rgba(${COL.wall}, ${f * 0.35})`;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(toX(ring.x), toY(ring.y), (ring.r - 0.6) * PX, 0, Math.PI * 2); ctx.stroke();
-      }
-    }
+    const Pj = (x, y) => ({ x: toX(x), y: toY(y), s: PX });
+    for (const ring of rings) window.EchoFeel.wave(ctx, Pj, ring, (x, y) => solid(Math.floor(x), Math.floor(y)), { through: 0.38, max: RING_MAX, rgb: '143, 227, 210', lead: '244, 238, 226' });
+    window.EchoFeel.trail('m', moka.x, moka.y, moka.vx, moka.vy, '196, 204, 236', moka.dashT > 0 ? 1 : Math.max(0, (Math.hypot(moka.vx, moka.vy) - 3.4) / 5), clock * 16);
+    window.EchoFeel.drawTrails(ctx, Pj);
 
     for (const p of particles) {
       ctx.fillStyle = `rgba(${p.rgb}, ${Math.min(1, p.life * 1.6)})`;
@@ -1216,8 +1215,7 @@
         ctx.beginPath(); ctx.moveTo(px, py - r); ctx.lineTo(px + r * 0.3, py); ctx.lineTo(px, py + r); ctx.lineTo(px - r * 0.3, py); ctx.closePath(); ctx.fill();
         ctx.fillRect(px - r * 0.6, py - 0.75, r * 1.2, 1.5);
       } else {
-        const s = p.s || 4;
-        ctx.fillRect(toX(p.x) - s / 2, toY(p.y) - s / 2, s, s);
+        window.EchoFeel.mote(ctx, toX(p.x), toY(p.y), p.s || 4, p.rgb, p.life * 1.6, p.vx, p.vy);
       }
     }
 
@@ -1248,6 +1246,7 @@
         EchoChomp.draw(ctx, q, k, c.ang, c.t, color, rgb, c.pull);
       }
     }
+    window.EchoFeel.draw(ctx, Pj);
     if (mode === 'run') {
       // the creeping dark at the left edge
       const g = ctx.createLinearGradient(0, 0, PX * 1.6, 0);
@@ -1543,18 +1542,9 @@
   }
 
   // "Checkpoint!" and "+1 heart!" float up and fade
+  const Prefs_ = () => window.EchoPrefs;
   function drawPop(p, x, y) {
-    const a = Math.min(1, p.t * 6) * (1 - Math.max(0, p.t - 1) / 0.6), sc = 0.7 + 0.3 * Math.min(1, p.t * 5);
-    if (a <= 0) return;
-    ctx.save();
-    ctx.globalAlpha = a;
-    ctx.font = `700 ${Math.round(Math.max(15, PX * 0.42) * sc)}px ${Hud.TEXT}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10, 6, 30, 0.85)';
-    ctx.strokeText(p.text, x, y);
-    ctx.fillStyle = `rgb(${p.rgb})`;
-    ctx.fillText(p.text, x, y);
-    ctx.restore();
+    window.EchoFeel.word(ctx, p.text, x, y, Math.max(15, PX * 0.42), p.rgb, p.t / 1.6);
   }
 
   // Moka wears this device's bat look (looks.js) when there is one; it's read
@@ -2184,7 +2174,7 @@
     $('end-title').textContent = d.title;
     $('end-stars').textContent = d.big;
     $('end-stars').removeAttribute('aria-label');
-    $('end-detail').innerHTML = d.lines.map((l) => `<li class="${l.got ? 'got' : ''}"${l.color ? ` style="color:${l.color}"` : ''}>${l.text}</li>`).join('');
+    $('end-detail').innerHTML = d.lines.map((l) => `<li class="${l.got ? 'got' : ''}"${l.color ? ` style="--c:${l.color}"` : ''}>${l.text}</li>`).join('');
     $('end-button').textContent = result.won ? 'Play again' : 'Try again';
     $('end-button').hidden = guest;
     $('menu-button').textContent = 'Main menu';
@@ -2192,7 +2182,21 @@
     lobbyLabels();
     $('end-wait').hidden = !guest;
     showOverlay('end');
+    const team = window.EchoCoop.bats || [], first = team[mySlot] || team[0]; setCast([first, ...team.filter((b) => b !== first)].map((b) => b && { look: b.look, pose: result.won ? 'victory' : 'defeat' }));
   }
+
+  // the end screen's picture: whoever won up front, the others behind them
+  let cast = [];
+  function paintCast() {
+    const c = $('end-cast'); if (!c || $('end-screen').hidden) return; const { w, h, d } = fitCanvas(c); if (!w || !h) return;
+    const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+    const [lead, ...rest] = cast; if (!lead) return; const K = Looks(), draw = (p, x, y, s) => { const l = K.clean(p.look || K.PRESETS[0].look || K.PRESETS[0]); window.EchoMoka?.portrait(g, l, K.key(l), x, y, s, p.pose); };
+    const big = Math.min(w * (rest.length ? 0.86 : 1.05), h * 1.02), sm = Math.min(big * 0.66, (w / Math.max(1, rest.length)) * 1.35);
+    g.globalAlpha = 0.72; rest.forEach((p, i) => draw(p, w * ((i + 0.5) / rest.length), h - sm * 0.42, sm)); g.globalAlpha = 1;
+    draw(lead, w / 2, h * (rest.length ? 0.40 : 0.5), big);
+  }
+  function setCast(list) { cast = list.filter((p) => p); requestAnimationFrame(paintCast); }
+  addEventListener('echo-sprite', () => paintCast()); addEventListener('resize', () => paintCast());
 
   // Online guests get the result from the host and can only wait for a rematch or go back to the room
   function endDuel({ winner, winnerCpu, standings, humans, rule }, { guest = false } = {}) {
@@ -2202,10 +2206,10 @@
     const me = duelCfg.online ? ['Mo', 'Ka', 'Ca', 'Bo', 'Zu', 'Ri', 'Pi', 'Lu'][duelCfg.mode === 'host' ? 0 : duelCfg.mySlot] : null;
     $('end-title').textContent = me === winner ? 'You win!'
       : winnerCpu && (humans === 1 || duelCfg.online) ? `${winner} (CPU) ate everyone!` : `${winner} wins!`;
-    $('end-stars').textContent = standings.map((p) => p.score).join(' – ');
+    $('end-stars').textContent = '';
     $('end-stars').setAttribute('aria-label', `Final ${unit}s ` + standings.map((p) => `${p.name} ${p.score}`).join(', '));
     $('end-detail').innerHTML = standings
-      .map((p, k) => `<li class="${k === 0 ? 'got' : ''}" style="color:${p.color}">${p.name}${p.cpu ? ' (CPU)' : ''}${p.name === me ? ' (you)' : ''}: ${p.score} ${unit}${p.score === 1 ? '' : 's'}</li>`)
+      .map((p, k) => `<li class="${k === 0 ? 'got' : ''}" style="--c:${p.color}">${p.name}${p.cpu ? ' (CPU)' : ''}${p.name === me ? ' (you)' : ''}: ${p.score} ${unit}${p.score === 1 ? '' : 's'}</li>`)
       .join('');
     $('end-button').textContent = 'Rematch';
     $('end-button').hidden = guest;
@@ -2214,6 +2218,7 @@
     lobbyLabels();
     $('end-wait').hidden = !guest;
     showOverlay('end');
+    const all = window.EchoDuel.bats || []; setCast(standings.map((p, k) => { const b = all.find((q) => q.name === p.name); return b && { look: b.look, pose: k ? 'defeat' : 'victory' }; }));
   }
 
   $('sound-toggle').addEventListener('click', () => { unlockAudio(); setMuted(!muted); });
@@ -2784,7 +2789,7 @@
       requestAnimationFrame(frame);
       return;
     }
-    if (state === 'play' && !frozen) update(dt);
+    if (state === 'play' && !frozen) update(dt * window.EchoFeel.slow);   // (hit-stop)
     else if (state === 'win' || state === 'lose') {
       clock += dt;
       for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }

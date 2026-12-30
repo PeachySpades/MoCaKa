@@ -1,6 +1,6 @@
 // Moka for every mode that draws with the plain three.js build: Battle, Explore, Cave Run,
 // Co-op, the menus and the bat creator.  One Blender model, rig and clip library
-// (assets/hollow/moka.glb, see art/CHARACTER.md), lit by a small painted shader.
+// (assets/moka/moka2.glb, see art/CHARACTER.md), lit by a small painted shader.
 //
 //   EchoMoka.load()             loads the model once
 //   EchoMoka.rig(look)          one bat: { group, mats, tick, drive, play, dispose }
@@ -13,17 +13,20 @@
   const T = window.THREE;
   if (!T || !window.THREE_GLTFLoader) return;
   let src = null, loading = null; const waiting = [];
-  const FILE = 'assets/hollow/moka.glb', LITE = 'assets/hollow/moka_lod1.glb';
+  const FILE = 'assets/moka/moka2.glb', LITE = 'assets/moka/moka2_lod1.glb', EXTRAS = 'assets/moka/moka2_extras.glb', SIZE = 1.24; let extras = null;
 
   function load() {
     if (loading) return loading;
     T.ColorManagement.enabled = false;
     const get = (f) => new Promise((ok, no) => new window.THREE_GLTFLoader().load(f, ok, undefined, no));
-    loading = get(FILE).then((g) => { src = { full: g, lite: g, clips: Object.fromEntries(g.animations.map((c) => [c.name, c])) }; prepare(g);
+    loading = Promise.all([get(FILE), get(EXTRAS).catch(() => null)]).then(([g, x]) => { extras = x && x.scene; src = { full: g, lite: g, clips: Object.fromEntries(g.animations.map((c) => [c.name, c])) }; prepare(g);
       waiting.splice(0).forEach((f) => f());
     }).catch((e) => console.warn('moka', e));
     return loading;
   }
+  // the light version, for a cave full of bats: asked for when a big battle is chosen
+  let lite = null;
+  const loadLite = () => (lite ||= load().then(() => new Promise((ok, no) => new window.THREE_GLTFLoader().load(LITE, ok, undefined, no))).then((g) => { src.lite = g; }).catch((e) => console.warn('moka lod', e)));
   // clips that lie on top of the flight are stored as differences from the neutral pose
   const LAYER = ['squeak', 'call', 'bite', 'surprise', 'grab'], add = {};
   function prepare(g) { for (const c of g.animations) if (LAYER.includes(c.name)) add[c.name] = T.AnimationUtils.makeClipAdditive(c.clone()); }
@@ -42,18 +45,24 @@
   // ---- The painted shader: a warm key from above, cool shade, one rim of light ----
   const COMMON = `
     uniform vec3 uKey, uShade, uRim, uBody, uWing, uBelly, uFlashC, uEnv; uniform float uTint, uAlpha, uFlash, uMark, uTime, uSheen;
-    varying vec3 vN, vP, vC;
+    varying vec3 vN, vP, vC; varying vec2 vUv2;
+    #ifdef NRM
+    uniform sampler2D uNrm;
+    #endif
     vec3 disp(vec3 c){ return pow(max(c, 0.0), vec3(0.4545)); }`;
-  const KIND = { fur: 0, membrane: 1, eye: 2, gloss: 3, mark: 4, mouth: 5, teeth: 6, nose: 7 };
-  function material(name, U) {
-    const k = KIND[name] ?? 0;
+  const KIND = { fur: 0, membrane: 1, eye: 2, gloss: 3, mark: 4, mouth: 5, teeth: 6, nose: 7, acc: 8, acc_metal: 9, acc_glow: 2, acc_glass: 10, acc_blush: 11 };
+  function material(name, U, nrm) {
+    const k = KIND[name] ?? 0; if (nrm) { U = { ...U, uNrm: { value: nrm } }; }
     const m = new T.ShaderMaterial({
-      uniforms: U, defines: { KIND: k }, transparent: true, side: k === 1 ? T.DoubleSide : T.FrontSide, vertexColors: true,
-      vertexShader: `varying vec3 vN, vP, vC;
+      uniforms: U, defines: nrm ? { KIND: k, NRM: 1 } : { KIND: k }, transparent: true, side: k === 1 ? T.DoubleSide : T.FrontSide, vertexColors: true,
+      vertexShader: `varying vec3 vN, vP, vC; varying vec2 vUv2;
         #include <common>
         #include <morphtarget_pars_vertex>
         #include <skinning_pars_vertex>
         void main(){
+          #ifdef NRM
+            vUv2 = uv;
+          #endif
           #include <beginnormal_vertex>
           #include <morphnormal_vertex>
           #include <skinbase_vertex>
@@ -71,7 +80,14 @@
         }`,
       fragmentShader: COMMON + `
         void main(){
-          vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+          vec3 N = normalize(vN);
+          #ifdef NRM
+            // fur and folds sculpted in Blender, without stored tangents
+            vec3 q0 = dFdx(vP), q1 = dFdy(vP); vec2 s0 = dFdx(vUv2), s1 = dFdy(vUv2); vec3 q1p = cross(q1, N), q0p = cross(N, q0);
+            vec3 Tn = q1p * s0.x + q0p * s1.x, Bn = q1p * s0.y + q0p * s1.y; float dt_ = max(dot(Tn, Tn), dot(Bn, Bn));
+            if (dt_ > 0.0) { vec3 nm = texture2D(uNrm, vUv2).xyz * 2.0 - 1.0; nm.xy *= 1.15; N = normalize((Tn * nm.x + Bn * nm.y) * inversesqrt(dt_) + N * nm.z); }
+          #endif
+          if (!gl_FrontFacing) N = -N;
           vec3 V = normalize(cameraPosition - vP), c = disp(vC);
           #if KIND <= 1
             // a chosen colour scheme is laid over the painting: darks, mids and lights keep their places
@@ -104,8 +120,16 @@
             c += uRim * pow(f, 2.6) * (0.30 + 0.70 * smoothstep(-0.3, 0.6, N.y)) * 0.85;
             c += uSheen * vec3(0.55, 0.85, 1.0) * pow(max(dot(reflect(-V, N), normalize(vec3(-0.4, 0.8, 0.55))), 0.0), 8.0);
           #endif
-          c = mix(c, uFlashC, uFlash);
-          gl_FragColor = vec4(c, uAlpha);
+          #if KIND == 9
+            c += c * 1.6 * pow(max(dot(reflect(-V, N), normalize(vec3(-0.4, 0.8, 0.55))), 0.0), 6.0);
+          #endif
+          c = mix(c, uFlashC, uFlash); float al = uAlpha;
+          #if KIND == 10
+            al *= 0.62 + 0.38 * pow(f, 2.0); c += vec3(0.5, 0.6, 0.65) * pow(max(dot(reflect(-V, N), normalize(vec3(-0.4, 0.8, 0.55))), 0.0), 10.0);
+          #elif KIND == 11
+            al *= 0.45;
+          #endif
+          gl_FragColor = vec4(c, al);
         }`,
     });
     m.name = name; return m;
@@ -117,7 +141,7 @@
 
   function rig(look, o = {}) {
     if (!src) return null;
-    const g = new T.Group(), model = window.THREE_cloneSkinned(src.full.scene); g.add(model);
+    const g = new T.Group(), model = window.THREE_cloneSkinned((o.lite ? src.lite : src.full).scene); model.scale.setScalar(SIZE); g.add(model);
     const plain = !look || look.scheme === 'dusk', kind = look?.kind || 'classic';
     const U = {
       uKey: { value: new T.Vector3(1.22, 1.06, 0.92) }, uShade: { value: new T.Vector3(0.44, 0.47, 0.74) }, uRim: { value: new T.Vector3(0.36, 0.52, 0.78) }, uEnv: { value: new T.Vector3() },
@@ -129,10 +153,14 @@
       if (q.isBone) bones[q.name.replace('.', '')] = q;
       if (!q.isMesh) return;
       q.frustumCulled = false; q.castShadow = false;
-      const one = (m) => { const n = material(m.name.replace(/\..*$/, ''), U); mats.push(n); return n; };
+      const one = (m) => { const n = material(m.name.replace(/\..*$/, ''), U, m.normalMap); mats.push(n); return n; };
       q.material = Array.isArray(q.material) ? q.material.map(one) : one(q.material);
       const D = q.morphTargetDictionary; if (D) shape(q, D, look);
     });
+    // a hat or something for the face, made in Blender round this head and carried by its joint
+    if (extras && bones.head) { g.updateMatrixWorld(true); for (const id of [look?.hat, look?.face]) { const m = id && id !== 'none' && extras.getObjectByName(id); if (!m) continue;
+      const c = m.clone(); model.add(c); c.updateMatrixWorld(true); c.traverse((q) => { if (!q.isMesh) return; q.frustumCulled = false; const one = (o_) => { const n = material(o_.name.replace(/\..*$/, ''), U); mats.push(n); return n; }; q.material = Array.isArray(q.material) ? q.material.map(one) : one(q.material); });
+      bones.head.attach(c); } }
     // proportions that the shape keys don't cover
     const B = (n) => bones[n] || bones[n.replace(/([LR])$/, '_$1')];
     const ear = { pointy: 1, round: 0.86, long: 1.30, tufted: 1.06, floppy: 1.05, tiny: 0.52, wide: 1.12 }[look?.ears] ?? 1, wing = { stubby: 0.72, dragon: 1.06 }[look?.wings] ?? 1;
@@ -225,13 +253,13 @@
   const PC = 420;
   function bakePortrait(job) {
     const S = studio(), k = rig(job.look), out = document.createElement('canvas'); out.width = out.height = PC;
-    S.r.setSize(PC, PC, false); const cam = new T.OrthographicCamera(-0.62, 0.62, 0.78, -0.46, 0.1, 10); cam.position.set(0, 0.25, 4); cam.lookAt(0, 0.14, 0);
-    k.group.rotation.y = 0.34; k.U.uRim.value.set(0.55, 0.72, 0.90); S.s.add(k.group); k.drive({ pose: 'perch' }, 0.6); S.r.clear(); S.r.render(S.s, cam); out.getContext('2d').drawImage(S.c, 0, 0);
+    S.r.setSize(PC, PC, false); const v = job.pose ? 1.62 : 1, cam = new T.OrthographicCamera(-0.62 * v, 0.62 * v, 0.78 * v - (v - 1) * 0.16, -0.46 * v - (v - 1) * 0.16, 0.1, 10); cam.position.set(0, 0.25, 4); cam.lookAt(0, 0.14, 0);
+    k.group.rotation.y = 0.34; k.U.uRim.value.set(0.55, 0.72, 0.90); S.s.add(k.group); if (job.pose) { k.play(job.pose); for (let i = 0; i < 9; i++) k.drive({ pose: 'hover' }, job.pose === 'defeat' ? 0.09 : 0.06); } else k.drive({ pose: 'perch' }, 0.6); S.r.clear(); S.r.render(S.s, cam); out.getContext('2d').drawImage(S.c, 0, 0);
     S.s.remove(k.group); k.dispose(); S.r.setSize(CELL, CELL, false); job.strip.c = out;
   }
-  function portrait(ctx, look, key, x, y, size) {
-    if (!src) { load(); return false; } const id = key + '/p'; let s = strips.get(id);
-    if (!s) { s = { c: null }; strips.set(id, s); queue.push({ look, strip: s, portrait: 1 }); if (!pumping) { pumping = true; setTimeout(pump, 0); } }
+  function portrait(ctx, look, key, x, y, size, pose = '') {
+    if (!src) { load(); return false; } const id = key + '/p' + pose; let s = strips.get(id);
+    if (!s) { s = { c: null }; strips.set(id, s); queue.push({ look, strip: s, portrait: 1, pose }); if (!pumping) { pumping = true; setTimeout(pump, 0); } }
     if (!s.c) return false; ctx.drawImage(s.c, x - size / 2, y - size / 2, size, size); return true;
   }
   let pumping = false;
@@ -249,5 +277,5 @@
     ctx.drawImage(s.c, i * CELL, 0, CELL, CELL, -d / 2, -d / 2, d, d); ctx.restore(); return true;
   }
 
-  window.EchoMoka = { load, rig, sprite, portrait, pick: (n) => (src ? pick(n) : null), get ready() { return !!src; }, when(f) { if (src) f(); else { waiting.push(f); load(); } }, clip: (n) => src?.clips[n] };
+  window.EchoMoka = { load, loadLite, rig, sprite, portrait, pick: (n) => (src ? pick(n) : null), get ready() { return !!src; }, when(f) { if (src) f(); else { waiting.push(f); load(); } }, clip: (n) => src?.clips[n] };
 })();

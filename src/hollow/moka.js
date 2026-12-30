@@ -7,18 +7,20 @@
 import * as THREE from 'three';
 import { echoify } from './echo.js';
 
-const BASE = ['hover', 'fly_slow', 'fly_fast', 'glide', 'dive', 'brake', 'hang', 'perch'];
+const BASE = ['hover', 'fly_slow', 'fly_fast', 'glide', 'dive', 'brake', 'hang', 'perch', 'stunned'];
 const BANK = ['bank_L', 'bank_R'];
 const OVERLAY = ['squeak', 'call', 'bite', 'surprise'];   // authored from neutral, added on top of the flight
-const ONESHOT = { takeoff: 0.08, land: 0.08, hang_grab: 0.08, squeak: 0.04, call: 0.06, bite: 0.04, hit: 0.03, surprise: 0.06, celebrate: 0.1 };
+const ONESHOT = { takeoff: 0.08, land: 0.08, hang_grab: 0.08, squeak: 0.04, call: 0.06, bite: 0.04, hit: 0.03, surprise: 0.06, celebrate: 0.1, boost: 0.06, bite_lunge: 0.04, hit_front: 0.02, hit_back: 0.02, hit_L: 0.02, hit_R: 0.02, hit_heavy: 0.02, bump: 0.02, recover: 0.08, dodge_L: 0.03, dodge_R: 0.03, escape: 0.03 };
+const WHOLE = ['takeoff', 'land', 'hang_grab', 'hit', 'celebrate', 'boost', 'bite_lunge', 'hit_front', 'hit_back', 'hit_L', 'hit_R', 'hit_heavy', 'bump', 'recover', 'dodge_L', 'dodge_R', 'escape'];
+const SIZE = 1.24;
 
 const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
 const _ray = new THREE.Raycaster();
-const FOOT = { hang: 0.37, perch: 0.37, cling: 0.37 };   // root to soles in each pose
+const FOOT = { hang: 0.46, perch: 0.46, cling: 0.46 };   // root to soles in each pose
 
 export class Moka {
-  constructor(scene, gltf) {
+  constructor(scene, gltf, extras) {
     this.rock = [];
     this.footGap = 0.19;
     this.root = new THREE.Group();
@@ -26,7 +28,9 @@ export class Moka {
     this.actions = {};
     this.w = {};
     if (gltf) {
-      this.model = gltf.scene;
+      this.model = gltf.scene; this.model.scale.setScalar(SIZE);
+      dress(this.model, extras);
+      this.hands = ['f3aL', 'f3aR'].map((n) => { let b = null; this.model.traverse((o) => { if (o.isBone && o.name.replace('.', '') === n) b = o; }); return b; });
       this.model.traverse((o) => {
         if (o.isMesh || o.isSkinnedMesh) {
           o.frustumCulled = false;
@@ -66,11 +70,18 @@ export class Moka {
     this.shot = a; this.shotName = name;
   }
 
+  // hurt or bumped from somewhere: react from that side. push = the way the body is thrown
+  react(push, bat, heavy) {
+    const f = bat.heading, d = push.dot(f), side = _x.crossVectors(f, UP).dot(push);
+    this.play(heavy ? 'hit_heavy' : d > 0.5 ? 'hit_back' : d < -0.5 ? 'hit_front' : side > 0 ? 'hit_L' : 'hit_R'); this.wasHit = true;
+  }
+
   // which base clip fits the flight right now
   choose(bat) {
     if (bat.state === 'hang') return 'hang';
     if (bat.state === 'perch' || bat.state === 'cling') return 'perch';
     const s = bat.speed;
+    if (bat.bonk > 0.12) return 'stunned';
     if (bat.vel.y < -6.5 && s > 8) return 'dive';
     if (bat.braking) return 'brake';
     if (bat.flap < 0.2 && s > 5) return 'glide';
@@ -110,12 +121,14 @@ export class Moka {
     this.quat.slerp(_q, 1 - Math.exp(-k * dt));
     this.root.quaternion.copy(this.quat);
 
+    // back in control after a knock; a wing-beat of effort at the start of a boost
+    if (this.wasHit && bat.bonk <= 0.05 && bat.state === 'fly') { this.wasHit = false; this.play('recover', 1.25); }
     // animation layers
     if (this.mixer) {
       const want = this.choose(bat);
       const shot = this.shot && this.shot.isRunning();
-      const shotFull = shot && ['takeoff', 'land', 'hang_grab', 'hit', 'celebrate'].includes(this.shotName);
-      this.shotW += ((shotFull ? 1 : 0) - this.shotW) * Math.min(1, dt * 12);
+      const shotFull = shot && WHOLE.includes(this.shotName) && this.shot.time < this.shot.getClip().duration - 0.1;
+      this.shotW += ((shotFull ? 1 : 0) - this.shotW) * Math.min(1, dt * (shotFull ? 26 : 12));
       const bank = bat.state === 'fly' ? THREE.MathUtils.clamp(Math.abs(bat.roll) / 0.8, 0, 1) * 0.75 : 0;
       const side = bat.roll < 0 ? 'bank_R' : 'bank_L';
       const speedRate = bat.state === 'fly' ? 0.75 + bat.flap * 0.7 + Math.min(0.4, bat.speed / 40) : 1;
@@ -152,6 +165,26 @@ export class Moka {
   }
 
   headPos(out) { return out.copy(this.root.position).addScaledVector(_y.set(0, 1, 0).applyQuaternion(this.root.quaternion), 0.15); }
+}
+
+// the bat's saved colours, hat and face from the bat creator, laid over the painting
+function dress(model, extras) {
+  const E = window.EchoLooks; let look = null;
+  // the cave's blue light is strong: hold the painting back so it stays muted plum, not violet
+  model.traverse((o) => { const C = o.isMesh && !Array.isArray(o.material) && /^(fur|membrane)/.test(o.material.name) && o.geometry.attributes.color; if (!C) return; for (let i = 0; i < C.count; i++) { const r = C.getX(i), g = C.getY(i), b = C.getZ(i), l = r * 0.35 + g * 0.5 + b * 0.15; C.setXYZ(i, (r * 0.62 + l * 0.38) * 0.78, (g * 0.62 + l * 0.38) * 0.74, (b * 0.55 + l * 0.45) * 0.62); } });
+  try { look = E?.mine ? E.clean(E.mine()) : null; } catch { /* the plain one, then */ }
+  if (!look) return;
+  const hex = (h) => { const n = parseInt((h || '#5b4668').slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+  const body = hex(look.body), wing = hex(look.wing), belly = hex(look.belly), st = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  if (look.scheme !== 'dusk') model.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material) || !/^(fur|membrane)/.test(o.material.name)) return; const w = o.material.name[0] === 'm', C = o.geometry.attributes.color; if (!C) return;
+    for (let i = 0; i < C.count; i++) {
+      const c = [C.getX(i), C.getY(i), C.getZ(i)].map((v) => Math.pow(Math.max(v, 0), 0.4545)), l = c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15, a = st(0.10, 0.40, l), b = st(0.42, 0.66, l);
+      const t = c.map((v, k) => { const q = w ? wing[k] * (0.45 + 0.6 * st(0.12, 0.5, l)) : (body[k] * (0.34 + 0.58 * a)) * (1 - b) + belly[k] * b; return Math.pow(v * 0.14 + q * 0.86, 2.2); }); C.setXYZ(i, ...t);
+    }
+  });
+  let head = null; model.traverse((o) => { if (o.isBone && o.name === 'head') head = o; }); if (!extras || !head) return; model.updateMatrixWorld(true);
+  for (const id of [look.hat, look.face]) { const m = id && id !== 'none' && extras.scene.getObjectByName(id); if (!m) continue; model.add(m); m.updateMatrixWorld(true); head.attach(m); }
 }
 
 function placeholderBat() {

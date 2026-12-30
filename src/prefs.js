@@ -32,6 +32,7 @@
   // ---- controller ------------------------------------------------------------------
   // A: squeak  X: bite / dash  B: jump  Y: power  RB: bite  Start: pause  Back: map
   const MAP = { 0: 'KeyF', 1: 'KeyR', 2: 'KeyG', 3: 'KeyE', 4: 'KeyX', 5: 'KeyX', 7: 'ShiftLeft', 8: 'Tab', 9: 'Escape', 12: 'KeyW', 13: 'KeyS', 14: 'KeyA', 15: 'KeyD' };
+  P.pad = MAP;   // (The Hollow gives its own actions to the same buttons)
   const held = new Set(); let pad = 0, raf = 0;
   const send = (code, down) => { if (held.has(code) === down) return; down ? held.add(code) : held.delete(code); dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: { Escape: 'Escape', Tab: 'Tab' }[code] || code.slice(-1).toLowerCase(), bubbles: true, cancelable: true })); };
   function poll() {

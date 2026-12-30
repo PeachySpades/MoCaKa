@@ -2,6 +2,9 @@
    The cave is the picture; the interface is ink on glass laid over it.
    Type: Marcellus for names and titles, Alegreya Sans for everything else.
    Light: warm paper for words, teal only for sound and focus, amber only for rewards. */
+@font-face { font-family: "Echo Numerals"; font-weight: 400; src: url(fonts/echo-numerals-400.woff2) format("woff2"); font-display: swap; unicode-range: U+30-39; }
+@font-face { font-family: "Echo Numerals"; font-weight: 500; src: url(fonts/echo-numerals-500.woff2) format("woff2"); font-display: swap; unicode-range: U+30-39; }
+@font-face { font-family: "Echo Numerals"; font-weight: 700; src: url(fonts/echo-numerals-700.woff2) format("woff2"); font-display: swap; unicode-range: U+30-39; }
 @font-face { font-family: Marcellus; src: url(fonts/marcellus.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: "Alegreya Sans"; font-weight: 400; src: url(fonts/alegreya-sans-400.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: "Alegreya Sans"; font-weight: 500; src: url(fonts/alegreya-sans-500.woff2) format("woff2"); font-display: swap; }
@@ -14,7 +17,7 @@
   --mo: #a18ae0; --ka: #e08bbd; --ca: #a5cf86; --bo: #e6ab6a;
   /* corners are cut like a chip of rock: two sharp, two worn */
   --cut: 2px 12px 2px 12px; --cut-s: 2px 8px 2px 8px;
-  --heading: Marcellus, "Palatino Linotype", Palatino, Georgia, serif; --display: "Alegreya Sans", "Gill Sans", "Trebuchet MS", system-ui, sans-serif;
+  --heading: Marcellus, "Palatino Linotype", Palatino, Georgia, serif; --display: "Echo Numerals", "Alegreya Sans", "Gill Sans", "Trebuchet MS", system-ui, sans-serif;
   --sl: max(20px, env(safe-area-inset-left, 0px)); --sr: max(20px, env(safe-area-inset-right, 0px)); --st: max(14px, env(safe-area-inset-top, 0px)); --sb: max(14px, env(safe-area-inset-bottom, 0px));
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   color-scheme: dark;
@@ -34,7 +37,7 @@ html, body { height: 100%; margin: 0; background: var(--cave); color: var(--ink)
 body.leaving .overlay.menu { opacity: 0; transition: opacity 0.35s; pointer-events: none; }
 body.leaving::after { content: ""; position: fixed; inset: 0; z-index: 50; background: #04070c; animation: dip 1.5s ease-in-out both; pointer-events: none; }
 @keyframes dip { 0%, 28% { opacity: 0; } 55%, 66% { opacity: 1; } 100% { opacity: 0; } }
-#pause-screen, #end-screen, #rotate-screen, .sheet { background: radial-gradient(ellipse at 50% 45%, rgba(6, 10, 17, 0.55), rgba(4, 7, 12, 0.86)); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); animation: rise 0.25s ease-out; }
+#pause-screen, #end-screen, #rotate-screen, .sheet { background: radial-gradient(ellipse at 50% 45%, rgba(6, 10, 17, 0.42), rgba(4, 7, 12, 0.80)); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); animation: rise 0.25s ease-out; }
 .sheet { z-index: 30; }
 h1, h2, h3 { margin: 0; font-family: var(--heading); font-weight: 400; letter-spacing: 0.02em; text-wrap: balance; }
 h2 { font-size: clamp(1.55rem, 6.4vmin, 2.5rem); line-height: 1.08; }
@@ -100,7 +103,9 @@ button.opt:disabled, button.chip:disabled { cursor: default; } button.opt:disabl
 
 /* ---- pause and results ---- */
 .pause-card, .end-card { display: grid; justify-items: center; gap: clamp(8px, 2.4vh, 18px); width: min(22rem, 100%); max-height: 100%; text-align: center; animation: settle 0.35s var(--ease); }
-.end-card { width: min(38rem, 100%); } .stack { display: grid; gap: clamp(5px, 1.3vh, 10px); width: min(17rem, 100%); } .stack .btn { width: 100%; } .stack .btn:not(.primary) { min-height: 42px; border-color: transparent; background: none; color: var(--ink-dim); font-size: 1.15rem; } .stack .btn:not(.primary):hover, .stack .btn:not(.primary):focus-visible { color: var(--ink); background: rgba(240, 234, 224, 0.07); }
+.end-card { width: min(30rem, 46vw); justify-items: start; text-align: left; }
+#end-screen { grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 0.16fr); gap: clamp(10px, 3vw, 48px); } #end-cast { width: 100%; height: min(100%, 40rem); min-height: 0; } #end-screen .actions { justify-content: flex-start; } .checklist { max-height: 46vh; overflow: auto; scrollbar-width: none; } .stars:empty { display: none; } .stars svg { width: 1.1em; height: 1.1em; color: var(--ink-faint); } .stars svg.got { color: var(--amber); } .checklist li[style]::before { border-color: var(--c); background: var(--c); }
+ .stack { display: grid; gap: clamp(5px, 1.3vh, 10px); width: min(17rem, 100%); } .stack .btn { width: 100%; } .stack .btn:not(.primary) { min-height: 42px; border-color: transparent; background: none; color: var(--ink-dim); font-size: 1.15rem; } .stack .btn:not(.primary):hover, .stack .btn:not(.primary):focus-visible { color: var(--ink); background: rgba(240, 234, 224, 0.07); }
 .stars { margin: 0; font: 400 clamp(1.8rem, 8vmin, 3rem)/1 var(--heading); letter-spacing: 0.14em; color: var(--amber); font-variant-numeric: tabular-nums; }
 .checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; font-size: 1.1rem; line-height: 1.3; color: var(--ink-dim); text-align: left; } .checklist li.got { color: var(--ink); }
 .checklist li::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 11px; border: 1px solid currentColor; transform: rotate(45deg) translateY(-1px); } .checklist li.got::before { background: var(--teal); border-color: var(--teal); }
@@ -290,7 +295,7 @@ body.dressing .overlay.menu { visibility: hidden; } .lk-big { display: none; } .
 /* ---- Round 19: back to the lobby, the power-up list's scroll bar, Extreme ---- */
 /* "Back to lobby" (end screen) and "Back to multiplayer" (pause): keeps the room */
 .btn.lobby-back { display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
-.btn.lobby-back svg { width: 26px; height: 20px; flex: none; color: #cbb8ff; filter: drop-shadow(0 0 6px rgba(170, 130, 255, 0.8)); }
+.btn.lobby-back svg { width: 26px; height: 20px; flex: none; }
 #end-screen .actions { gap: 10px 14px; }
 @media (max-height: 460px) {
   #end-screen .actions .btn { padding: 9px 18px; font-size: 1rem; }
@@ -383,3 +388,6 @@ body.in-hollow > *:not(#hollow-frame) { visibility: hidden; }
   .home .feature b { font-size: 1.5rem; }
   .home .feature small { font-size: 0.78rem; }
 }
+
+@media (max-height: 340px) { #pause-screen .stack { gap: 2px; } #pause-screen .stack .btn, .stack .btn:not(.primary) { min-height: 36px; padding: 4px 14px; } .pause-card { gap: 5px; } #pause-screen h2 { font-size: 1.35rem; } }
+#end-screen .actions .primary { order: -1; }

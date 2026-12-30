@@ -881,26 +881,26 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
   }
   function lookKey(b) {
     const L = window.EchoLooks;
-    return (b.color || '') + '/' + (L && b.look ? L.key(b.look) : '');
+    return (b.color || '') + '/' + (L && b.look ? L.key(b.look) : '') + (window.EchoMoka?.ready ? '' : '~');   // (~: a stand-in, until the model has loaded)
   }
   // the bat itself (no glow, shield or stars): { group, wings, eyes, mats }
-  function batBody(b) {
+  function batBody(b, lite) {
     const look = lookOf(b);
     if (look) {
-      try { return window.EchoLooks.rig3D(T, look); } catch (e) { console.warn('bat look', e); }
+      try { return window.EchoLooks.rig3D(T, look, { lite }); } catch (e) { console.warn('bat look', e); }
     }
     return legacyBat(b);
   }
-  function batRig(b, into = scene) {
+  function batRig(b, into = scene, lite = false) {
     const g = new T.Group();
-    const body = batBody(b);
+    const body = batBody(b, lite);
     g.add(body.group);
     const glow = new T.Mesh(new T.PlaneGeometry(1.8, 1.8), new T.MeshBasicMaterial({ color: b.color, map: softDot(), transparent: true, opacity: 0.18, depthWrite: false, blending: T.AdditiveBlending }));
     // the pool of light lies flat on the floor, so it lives outside the tilting bat
     glow.rotation.x = -Math.PI / 2;
     into.add(glow);
     // a dark shadow on the floor while it jumps
-    const shadow = new T.Mesh(new T.CircleGeometry(0.34, 24).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false }));
+    const shadow = new T.Mesh(new T.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x05060c, map: softDot(), transparent: true, opacity: 0, depthWrite: false }));
     shadow.visible = false; into.add(shadow);
     const shield = new T.Mesh(new T.SphereGeometry(0.62, 32, 20), shieldMaterial());
     shield.renderOrder = 3;
@@ -910,12 +910,13 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
       g.add(s); return s;
     });
     into.add(g);
-    return { g, yaw: 0, wings: body.wings, eyes: body.eyes, glow, shadow, shield, shieldMat: shield.material, stars, mats: [...body.mats, glow.material, ...stars.map((s) => s.material)], color: b.color, key: lookKey(b), into, tick: body.tick };
+    return { g, body, yaw: 0, wings: body.wings, eyes: body.eyes, glow, shadow, shield, shieldMat: shield.material, stars, mats: [...body.mats, glow.material, ...stars.map((s) => s.material)], color: b.color, key: lookKey(b), into, tick: body.tick };
   }
   function dropRig(r) {
     if (!r) return;
     r.into.remove(r.g, r.glow);
     if (r.shadow) { r.into.remove(r.shadow); r.shadow.geometry.dispose(); r.shadow.material.dispose(); }
+    r.body?.dispose?.();
     for (const m of r.mats) m.dispose();
     r.shieldMat?.dispose();
   }
@@ -1032,7 +1033,7 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
           let k2 = a;
           if (border) k2 = Math.max(a, open ? 0.3 : 0.62);
           // (lights in three are physically scaled, so stone needs a boost to read as bright blue-violet)
-          k2 = Math.min(1, k2 * 1.05) * 1.75;
+          k2 = Math.min(1, k2 * 1.05) * 1.75; if (paint) k2 = Math.max(k2, 0.55);   // (barely sensed rock is dark rock, not a black hole)
           // (themed blocks stand full height: bats stand on them)
           const top = border || blockMesh !== walls || style === 'lava' ? 1 : 0.6 + 0.4 * Math.min(1, a * 1.6);
           wallTop[k] = top * WALL_H;
@@ -1127,8 +1128,8 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     // rings of sound
     ringPool.forEach((m, k) => {
       const r = v.rings[k];
-      m.visible = !!r;
-      if (!r) return;
+      m.visible = !!r && !window.EchoFeel;   // (feel.js draws them, breaking on the rock)
+      if (!m.visible) return;
       const f = 1 - r.r / r.max;
       m.position.set(r.x, BAT_Y, r.y);
       const s = Math.max(0.05, r.r);
@@ -1173,26 +1174,33 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     });
 
     // bats
-    while (batRigs.length < bats.length) batRigs.push(batRig(bats[batRigs.length]));
+    const lite = bats.length > 4; if (lite) window.EchoMoka?.loadLite?.();   // a cave full of bats: the lighter model
+    while (batRigs.length < bats.length) batRigs.push(batRig(bats[batRigs.length], scene, lite));
     // a bat whose look (or colour) changed gets a new rig
     for (let k = 0; k < bats.length; k++) {
       const b = bats[k];
-      if (b && batRigs[k].key !== lookKey(b)) { const yaw = batRigs[k].yaw; dropRig(batRigs[k]); batRigs[k] = batRig(b); batRigs[k].yaw = yaw; }
+      if (b && batRigs[k].key !== lookKey(b)) { const yaw = batRigs[k].yaw; dropRig(batRigs[k]); batRigs[k] = batRig(b, scene, lite); batRigs[k].yaw = yaw; }
     }
     batRigs.forEach((rig, k) => {
       const b = bats[k];
       let x = b?.x, y = b?.y, scale = 1 + (b && b.puff > 0 ? 0.4 * b.puff : 0), spin = 0, alpha = b ? v.batVisible(b) : 0;
-      const eat = b && b.dead ? v.eats.find((e) => (e.food === b || e.food.i === b.i) && e.eater && e.t < v.EAT_PULL) : null;
+      // bitten: caught at the biter's jaws, then thrown clear the way the bite went and gone to motes
+      const eat = b && b.dead ? v.eats.find((e) => (e.food === b || e.food.i === b.i) && e.eater) : null;
+      let toss = 0;
       if (eat) {
-        const p = eat.t / v.EAT_PULL, ease = p * p;
-        x = b.x + (eat.eater.x - b.x) * ease; y = b.y + (eat.eater.y - b.y) * ease;
-        scale = 1 - 0.85 * ease; spin = p * 9; alpha = 1;
-      } else if (!b || b.dead) alpha = 0;
+        const e = eat.eater, ca = Math.cos(eat.ang ?? 0), sa = Math.sin(eat.ang ?? 0), gx = e.x + ca * 0.55, gy = e.y + sa * 0.55, fx = eat.food.x ?? b.x, fy = eat.food.y ?? b.y;
+        if (eat.t < v.EAT_PULL) { const p = eat.t / v.EAT_PULL, ease = p * p; x = fx + (gx - fx) * ease; y = fy + (gy - fy) * ease; alpha = 1; }
+        else {
+          const q = Math.min(1, (eat.t - v.EAT_PULL) / 0.62), o = 1 - (1 - q) ** 2; if (!rig.toss || eat.t < rig.tossT) rig.toss = { x: gx, y: gy }; toss = q;
+          x = rig.toss.x + ca * 1.5 * o; y = rig.toss.y + sa * 1.5 * o; scale = 1 - 0.35 * q; alpha = q < 0.35 ? 1 : Math.max(0, 1 - (q - 0.35) / 0.65); spin = q * 2.2;
+        }
+        rig.tossT = eat.t;
+      } else { rig.toss = null; if (!b || b.dead) alpha = 0; }
       const blink = b && b.safe > 0 && Math.floor(b.safe * 10) % 2 === 0;
       rig.g.visible = rig.glow.visible = alpha > 0.03 && !blink;
       const hop = b && v.jumpH ? v.jumpH(b) : 0, up = b && v.level ? v.level(b) : 0, ha0 = b && v.hopArc ? v.hopArc(b) : 0;
       rig.shadow.visible = rig.g.visible && (hop > 0 || up > 0.02) && !open;
-      if (!rig.g.visible) return;
+      if (!rig.g.visible) { if (rig.mem) rig.mem = null; return; }
       rig.glow.position.set(x, 0.03 + up * WALL_H, y);
       if (rig.shadow.visible) {
         // on the floor, or on top of the wall it's hopping over
@@ -1203,30 +1211,38 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
       }
       const stunned = b.stun > 0;
       const flap = stunned ? 0.15 : Math.sin(clock * (b.dashT > 0 ? 40 : hop > 0 ? 28 : 16) + b.i);
-      rig.g.position.set(x, BAT_Y + Math.sin(clock * 3 + b.i) * 0.05 + hop * (v.jumpLift || 1.1) + up * WALL_H, y);
-      rig.g.scale.setScalar(scale * 1.15 * (1 + 0.2 * hop));
+      rig.g.position.set(x, BAT_Y + Math.sin(clock * 3 + b.i) * 0.05 + hop * (v.jumpLift || 1.1) + up * WALL_H + 0.55 * Math.sin(Math.PI * Math.min(1, toss * 1.2)), y);
+      rig.g.scale.setScalar(scale * (rig.body.drive ? 1.42 : 1.15) * (1 + 0.2 * hop));
       // just landed from a hop off a block: squash flat, a quick stretch, back to round
       const sq = v.squash ? v.squash(b) : 0, ha = v.hopArc ? v.hopArc(b) : 0;
       if (ha) rig.g.scale.multiplyScalar(1 + 0.14 * ha);   // (and a touch bigger, nearer you, at the top of a hop)
       if (sq) { rig.g.scale.x *= 1 + 0.3 * sq; rig.g.scale.z *= 1 + 0.3 * sq; rig.g.scale.y *= 1 - 0.34 * sq; rig.g.position.y -= 0.12 * sq; }
       // turn to face the way it's flying: toward the camera you see its face,
       // flying away you see its back
-      const speed = Math.hypot(b.vx, b.vy);
-      if (speed > 0.6) {
-        const want = Math.atan2(b.vx, b.vy);
+      const speed = Math.hypot(b.vx, b.vy), eater = v.eats.find((e) => e.eater && e.eater.i === b.i && e.t < v.EAT_PULL + 0.25);
+      if (eater || (speed > 0.6 && !stunned && !eat)) {
+        // (a hit bat keeps facing the way it was; a biter faces its bite)
+        const want = eater ? Math.PI / 2 - (eater.ang ?? 0) : Math.atan2(b.vx, b.vy);
         let d = want - rig.yaw;
         d = Math.atan2(Math.sin(d), Math.cos(d));
-        rig.yaw += d * Math.min(1, dt * 10);
+        rig.yaw += d * Math.min(1, dt * (b.dashT > 0 || eater ? 28 : 10));
       }
       rig.g.rotation.order = 'YXZ';
-      rig.g.rotation.set(-0.25, rig.yaw + (stunned ? clock * 6 : 0) + spin, Math.max(-0.35, Math.min(0.35, -speed * 0.04 * Math.sign(Math.sin(rig.yaw)))));
-      rig.wings[0].rotation.z = -flap * 0.7; rig.wings[1].rotation.z = flap * 0.7;
-      rig.eyes.scale.set(1, stunned ? 0.25 : 1, 1);
+      const acted = window.EchoFeel?.act(rig, {
+        i: b.i, vx: b.vx, vy: b.vy, max: 7, dash: eat ? 0 : b.dashT, stun: eat ? 0 : b.stun, jump: b.jumpT, bite: eater ? 1 : 0,
+        ring: v.rings.reduce((q, o) => (o.owner === b.i && o.id > q ? o.id : q), 0), held: !!eat && eat.t < v.EAT_PULL,
+        pose: eat && eat.t >= v.EAT_PULL ? 'ko' : v.over ? (v.winner === b.i ? 'victory' : 'defeat') : '',
+      }, dt);
+      if (acted) rig.g.rotation.set(-0.25 + spin * 0.6, rig.yaw + (stunned ? Math.sin(clock * 2.2 + b.i) * 0.25 : 0), spin);
+      else {
+        rig.g.rotation.set(-0.25, rig.yaw + spin, Math.max(-0.35, Math.min(0.35, -speed * 0.04 * Math.sign(Math.sin(rig.yaw)))));
+        rig.wings[0].rotation.z = -flap * 0.7; rig.wings[1].rotation.z = flap * 0.7; rig.eyes.scale.set(1, stunned ? 0.25 : 1, 1);
+      }
       rig.shield.visible = b.shield;
       rig.shield.rotation.y = clock * 0.4;
       rig.shield.scale.setScalar(1 + 0.025 * Math.sin(clock * 4 + b.i));
       rig.stars.forEach((s, j) => {
-        s.visible = stunned;
+        s.visible = stunned && !rig.body.drive;
         const a = clock * 5 + j * 2.1;
         s.position.set(Math.cos(a) * 0.38, 0.45, Math.sin(a) * 0.38);
       });
@@ -1255,9 +1271,10 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     if (!target.ready) { target.x = tx; target.y = ty; target.ready = true; }
     const ease = 1 - Math.exp(-dt * 5);
     target.x += (tx - target.x) * ease; target.y += (ty - target.y) * ease;
-    const sx = v.shake > 0 ? (Math.random() - 0.5) * v.shake * 1.2 : 0, sy = v.shake > 0 ? (Math.random() - 0.5) * v.shake * 1.2 : 0;
-    camera.position.set(target.x + sx, BAT_Y + dist * Math.sin(PITCH), target.y + dist * Math.cos(PITCH) + sy);
-    camera.lookAt(target.x + sx, BAT_Y, target.y + sy);
+    const sx = v.shake > 0 ? (Math.random() - 0.5) * v.shake * 0.7 * (window.EchoPrefs?.get('motion') ?? 1) : 0, sy = v.shake > 0 ? (Math.random() - 0.5) * v.shake * 0.7 * (window.EchoPrefs?.get('motion') ?? 1) : 0;
+    const kc = window.EchoFeel?.camera() || { x: 0, y: 0, z: 0 }, near_ = dist * (1 - kc.z);   // (a blow pushes the camera and pulls it in a little)
+    camera.position.set(target.x + sx + kc.x, BAT_Y + near_ * Math.sin(PITCH), target.y + near_ * Math.cos(PITCH) + sy + kc.y);
+    camera.lookAt(target.x + sx + kc.x, BAT_Y, target.y + sy + kc.y);
     camera.updateMatrixWorld();
     // duel.js draws its special-power effects (walls, fireballs, twisters, ice) into the scene
     if (v.extra) { try { v.extra(T, scene, dt); } catch (e) { console.warn('duel 3D effects', e); } }
@@ -1292,6 +1309,19 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     batRigs = [];
   }
 
+  // side view: three-quarter to the camera, turning through it when the bat turns round, nose with the flight
+  function sidePose(r, b, dt, clock, s) {
+    const want = (b.face || 1) * 0.72 + Math.max(-0.55, Math.min(0.55, (b.vx || 0) * 0.10));
+    r.yaw += (want - r.yaw) * Math.min(1, dt * 9);
+    r.g.rotation.order = 'YXZ'; const up = -(b.vy || 0);
+    if (r.body.U) { r.body.U.uEnv.value.set(0.20, 0.20, 0.24); r.body.U.uRim.value.set(0.62, 0.80, 0.98); r.g.scale.multiplyScalar(1.22); }   // (dark caves: carry a little light of its own)
+    const acted = window.EchoFeel?.act(r, { max: 6, up, vx: b.vx || 0, vy: 0, ...s }, dt);
+    if (acted) r.g.rotation.set(Math.max(-0.45, Math.min(0.45, -up * 0.07)), r.yaw, 0);
+    else {
+      r.g.rotation.set(0.1, r.yaw, Math.max(-0.3, Math.min(0.3, -(b.vx || 0) * 0.04)));
+      const fl = Math.sin(clock * (b.flap || 18) + (b.i || 0)); r.wings[0].rotation.z = -fl * 0.7; r.wings[1].rotation.z = fl * 0.7;
+    }
+  }
   // ---- Explore and Cave Run ------------------------------------------------
   const CAVE_DEPTH = 2.2, CAVE_POOL = 3200, CAVE_UP = 1.6, DECO_POOL = 360, CAVE_MOTES = 60, HAZ_POOL = 80;
   let cave = null;
@@ -1567,11 +1597,7 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
         r.g.visible = !b.hidden;
         r.g.position.set(b.x, -b.y, 0.15 + (b.z || 0));
         r.g.scale.setScalar(((v.mokaR || 0.28) / 0.3) * (b.scale ?? 1));
-        const wantK = Math.max(-0.7, Math.min(0.7, (b.vx || 0) * 0.15)) + (b.face || 0) * 0.15;
-        r.yaw += (wantK - r.yaw) * Math.min(1, dt * 8);
-        r.g.rotation.set(0.1, r.yaw, Math.max(-0.3, Math.min(0.3, -(b.vx || 0) * 0.04)));
-        const fl = Math.sin(clock * (b.flap || 18) + k);
-        r.wings[0].rotation.z = -fl * 0.7; r.wings[1].rotation.z = fl * 0.7;
+        sidePose(r, b, dt, clock, { i: k, dash: b.dash, hurt: b.hurt, bite: b.bite, ring: b.ring, stun: b.ko ? 1 : 0, pose: b.pose });
         r.glow.visible = false; r.shield.visible = !!b.shield && !b.hidden; r.stars.forEach((st) => (st.visible = false));
         if (r.shield.visible) r.shield.rotation.y = clock;
         const al = b.alpha ?? 1;
@@ -1589,11 +1615,7 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     rig.g.visible = !v.bats && !(m.hurt > 0 && Math.floor(m.hurt * 12) % 2 === 0);
     rig.g.position.set(m.x, -m.y, 0.15);
     rig.g.scale.setScalar(v.mokaR / 0.3);
-    const want = Math.max(-0.7, Math.min(0.7, (m.vx || 0) * 0.15)) + (m.face || 0) * 0.15;
-    rig.yaw += (want - rig.yaw) * Math.min(1, dt * 8);
-    rig.g.rotation.set(0.1, rig.yaw, Math.max(-0.3, Math.min(0.3, -(m.vx || 0) * 0.04)));
-    const flap = Math.sin(clock * 18);
-    rig.wings[0].rotation.z = -flap * 0.7; rig.wings[1].rotation.z = flap * 0.7;
+    if (!v.bats) sidePose(rig, m, dt, clock, { i: 0, dash: m.dashT, hurt: m.hurt, bite: m.slashT, ring: m.calls, pose: m.pose });
     rig.glow.visible = false; rig.shield.visible = false; rig.stars.forEach((s) => (s.visible = false));
     rigAlpha(rig, 1, clock);
 

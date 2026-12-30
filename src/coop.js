@@ -57,7 +57,7 @@
   const SLASH_R = 1.25, SLASH_ARC = Math.PI * 5 / 6, SLASH_TIME = 0.22, SLASH_COOLDOWN = 0.5;
   const DAZE = 1;
   // both attacks show the battle's big chomp (src/chomp.js) in front of the bat; a slash snaps faster
-  const BITE_PULL = 0.2, SLASH_PULL = 0.14, CHOMP_TAIL = 0.75;   // Escape: a hit monster is knocked back and dazed this long
+  const BITE_PULL = 0.05, SLASH_PULL = 0.09, CHOMP_TAIL = 0.75;   // Escape: a hit monster is knocked back and dazed this long
   const VIEW_W = 24;            // tiles of cave the whole team shares, on every device
   const VIEW_H = 8;             // ...but each screen shows a close-up this many tiles tall, centred on your own bat
   const TRIES = 3;
@@ -148,6 +148,7 @@
     wall: '74, 222, 255', moth: '255, 226, 120', dust: '190, 200, 230', crystal: '150, 240, 255', exit: '120, 255, 170',
     danger: '255, 84, 104', owl: '255, 196, 64', stun: '255, 226, 120', ghost: '255, 190, 235', crawl: '160, 255, 120',
   };
+  for (const k in COL) COL[k] = window.EchoHud.mute(COL[k], 0.66);   // (glow that belongs in a cave)
   const PHASES = ['count', 'play', 'wipe', 'win', 'lose', 'exit'];
   const TITLES = { classic: 'Co-op Run', escape: 'Escape', hunt: 'Hunt' };
   const KINDS = ['spider', 'crawler', 'owl', 'ghost'];
@@ -445,13 +446,16 @@
     if (mode === 'host') outbox.push(ev);
   }
   function applyFx(ev) {
-    const s = (window.EchoAudio && window.EchoAudio.sfx) || {};
+    const s = (window.EchoAudio && window.EchoAudio.sfx) || {}, F = window.EchoFeel;
     if (ev.k === 'sfx') (s[ev.n] || s[ev.alt])?.();
     else if (ev.k === 'burst') burst(ev.x, ev.y, ev.rgb, ev.n, ev.sp || 3);
     else if (ev.k === 'popup') popups.push({ x: ev.x, y: ev.y, text: ev.text, rgb: ev.rgb, t: 0, life: ev.life || 0.9 });
     else if (ev.k === 'shake') { if (ev.s == null || ev.s < 0 || bats[ev.s]?.ctrl === 'local') shake = Math.max(shake, ev.v); }
     else if (ev.k === 'banner') banner = { text: ev.text, sub: ev.sub || '', rgb: ev.rgb, t: ev.t };
-    else if (ev.k === 'chomp') chomps.push({ bat: ev.b, ang: ev.a || 0, pull: ev.p || BITE_PULL, t: 0 });
+    else if (ev.k === 'hit') {   // a contact: mark, stop, push, buzz together
+      F?.contact(ev.n, { ang: ev.a, mine: bats[ev.b]?.ctrl === 'local' }); F?.spawn(ev.n === 'block' ? 'clash' : 'hit', ev.x, ev.y, { ang: ev.a, rgb: ev.rgb || bats[ev.b]?.rgb, rgb2: '244, 238, 226' });
+    }
+    else if (ev.k === 'chomp') { chomps.push({ bat: ev.b, ang: ev.a || 0, pull: ev.p || BITE_PULL, t: 0 }); }
     else if (ev.k === 'pop') {
       // a crystal burst: the host made its pieces already; a guest makes the same ones from the seed
       const sh = L && L.shards[ev.id];
@@ -992,7 +996,7 @@
     b.vx = (dx / d) * 5; b.vy = (dy / d) * 5; b.dashT = 0;
     fx({ k: 'burst', x: b.x, y: b.y, rgb: COL.danger, n: 14 });
     fx({ k: 'sfx', n: 'hurt' });
-    fx({ k: 'shake', v: 0.35, s: b.i });
+    fx({ k: 'hit', n: 'hurt', x: r2(b.x), y: r2(b.y), a: r2(Math.atan2(b.y - fromY, b.x - fromX)), b: b.i, rgb: '226, 125, 110' });
     if (b.hearts <= 0) knockOut(b);
   }
   function knockOut(b, crushed = false) {
@@ -1542,7 +1546,7 @@
       m.stun = Math.max(m.stun, DAZE);
       if (m.kind === 'owl' && (m.st === 'swoop' || m.st === 'tell')) { m.st = 'recover'; m.t = 0.6; }
       b.st.stuns++;
-      fx({ k: 'burst', x: m.x, y: m.y, rgb: COL.stun, n: 8 });
+      fx({ k: 'hit', n: 'block', x: r2(m.x), y: r2(m.y), a: r2(Math.atan2(m.y - b.y, m.x - b.x)), b: b.i });
       fx({ k: 'popup', x: m.x, y: m.y - 0.6, text: 'BONK!', rgb: b.rgb, life: 0.7 });
       fx({ k: 'sfx', n: how === 'bite' ? 'block' : 'swat', alt: 'stun' });
       return;
@@ -1559,7 +1563,7 @@
     m.ice = 0;
     fx({ k: 'burst', x: m.x, y: m.y, rgb: m.kind === 'crawler' ? COL.crawl : m.kind === 'owl' ? COL.owl : COL.danger, n: 14, sp: 3.5 });
     fx({ k: 'popup', x: m.x, y: m.y - 0.7, text, rgb: how === 'bite' ? '255, 226, 120' : b.rgb, life: 0.8 });
-    fx({ k: 'shake', v: 0.15, s: b.i });
+    fx({ k: 'hit', n: 'bite', x: r2(m.x), y: r2(m.y), a: r2(Math.atan2(m.y - b.y, m.x - b.x)), b: b.i });
     if (how === 'bite') { fx({ k: 'chomp', b: b.i, a: r2(Math.atan2(m.y - b.y, m.x - b.x)) }); fx({ k: 'sfx', n: 'bigChomp', alt: 'chomp' }); }
     else fx({ k: 'sfx', n: how === 'crystal' ? 'chomp' : how === 'fire' ? 'boom' : 'swat', alt: 'chomp' });
   }
@@ -2420,7 +2424,7 @@
   }
 
   function render() {
-    const sx = shake > 0 ? (Math.random() - 0.5) * shake * 18 : 0, sy = shake > 0 ? (Math.random() - 0.5) * shake * 18 : 0;
+    const kc = window.EchoFeel.camera(), jolt = shake * 11 * (window.EchoPrefs?.get('motion') ?? 1), sx = (Math.random() - 0.5) * jolt - kc.x * PX, sy = (Math.random() - 0.5) * jolt - kc.y * PX;
     // a close camera around this device's own bat(s), kept inside the team's shared stretch of cave
     PX = Math.max(H / Math.min(VIEW_H, L.h), W / VIEW_W);
     const mine = bats.filter((b) => (b.ctrl === 'local' || viewer === b.i) && !b.ko);
@@ -2465,7 +2469,8 @@
         // the loose crystals, drawn among the ordinary ceiling crystals
         hazards: shardViews(),
         bats: bats.map((b) => ({
-          x: b.x, y: b.y + (b.ko ? Math.sin(clock * 2.4 + b.i) * 0.12 : 0), vx: b.vx, face: b.face, color: b.color, look: b.look || null,
+          x: b.x, y: b.y + (b.ko ? Math.sin(clock * 2.4 + b.i) * 0.12 : 0), vx: b.vx, vy: b.vy, i: b.i, dash: b.dashT, hurt: b.hurt, ko: b.ko,
+          bite: chomps.reduce((q, c) => (c.bat === b.i ? Math.max(q, 1 - c.t) : q), 0), ring: rings.reduce((q, g) => (g.owner === b.i && g.id > q ? g.id : q), 0), face: b.face, color: b.color, look: b.look || null,
           alpha: (b.ko ? 0.38 : b.ghostT > 0 ? 0.5 : 1) * (1 - into * 0.6), flap: b.ko ? 6 : b.dashT > 0 || into ? 40 : 18,
           hidden: !into && !b.ko && ((b.hurt > 0 && Math.floor(b.hurt * 12) % 2 === 0) || (b.safe > 0 && Math.floor(b.safe * 10) % 2 === 0)),
           shield: b.shield && !b.ko, scale: 1 - into * 0.75, z: -into * 1.6,
@@ -2573,15 +2578,10 @@
     for (const sh of L.shards) if (sh.st !== 'gone' && visX(sh.x, sh.y)) drawShard(sh, threeD);
     for (const m of L.monsters) if (!m.dead && visX(m.x, m.y)) drawMonster(m);
 
-    for (const ring of rings) {
-      const f = 1 - ring.r / (ring.max || RING_MAX), rgb = BATS[ring.owner]?.rgb || COL.wall;
-      ctx.strokeStyle = `rgba(${rgb}, ${f * 0.9})`; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(X(ring.x), Y(ring.y), ring.r * PX, 0, Math.PI * 2); ctx.stroke();
-      if (ring.r > 0.8) {
-        ctx.strokeStyle = `rgba(${COL.wall}, ${f * 0.35})`; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(X(ring.x), Y(ring.y), (ring.r - 0.6) * PX, 0, Math.PI * 2); ctx.stroke();
-      }
-    }
+    const Pj = (x, y) => ({ x: X(x), y: Y(y), s: PX }), rock = (x, y) => { const g = L.vgrid || L.grid, gx = Math.floor(x), gy = Math.floor(y); return gx < 0 || gy < 0 || gx >= L.w || gy >= L.h || !!g[gy * L.w + gx]; };
+    for (const ring of rings) window.EchoFeel.wave(ctx, Pj, ring, rock, { through: 0.38, max: ring.max || RING_MAX, rgb: BATS[ring.owner]?.rgb, lead: '244, 238, 226' });
+    for (const b of bats) if (!b.ko) window.EchoFeel.trail('c' + b.i, b.x, b.y, b.vx, b.vy, b.rgb, b.dashT > 0 ? 1 : Math.max(0, (Math.hypot(b.vx, b.vy) - 3.6) / 5), clock * 16);
+    window.EchoFeel.drawTrails(ctx, Pj);
     for (const p of particles) {
       ctx.fillStyle = `rgba(${p.rgb}, ${Math.min(1, p.life * 1.6)})`;
       if (p.spark) {
@@ -2590,23 +2590,21 @@
         ctx.beginPath(); ctx.moveTo(px, py - r); ctx.lineTo(px + r * 0.3, py); ctx.lineTo(px, py + r); ctx.lineTo(px - r * 0.3, py); ctx.closePath(); ctx.fill();
         ctx.fillRect(px - r * 0.6, py - 0.75, r * 1.2, 1.5);
       } else {
-        const sz = p.s || 4;
-        ctx.fillRect(X(p.x) - sz / 2, Y(p.y) - sz / 2, sz, sz);
+        window.EchoFeel.mote(ctx, X(p.x), Y(p.y), p.s || 4, p.rgb, p.life * 1.6, p.vx, p.vy);
       }
     }
     drawBits();
     if (explore) drawPowerFx();
     for (const c of chomps) drawChomp(c);
+    window.EchoFeel.draw(ctx, Pj);
     for (const b of bats) drawBat(b, threeD, into);
     if (explore) drawAmbient(dtR());
     for (const p of popups) {
       const k = p.t / p.life;
-      ctx.font = `700 ${Math.max(11, PX * 0.42)}px ${FONT}`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = `rgba(${p.rgb}, ${1 - k * k})`;
+      ctx.font = `500 ${Math.max(14, PX * 0.4)}px ${FONT}`;
       // (kept on the screen: a long one near the edge slides in)
       const hw = ctx.measureText(p.text).width / 2 + 6;
-      ctx.fillText(p.text, Math.max(hw, Math.min(W - hw, X(p.x))), Y(p.y - k * 0.6));
+      window.EchoFeel.word(ctx, p.text, Math.max(hw, Math.min(W - hw, X(p.x))), Y(p.y - k * 0.5), Math.max(14, PX * 0.4), p.rgb, k);
     }
 
     // the creeping dark at the left edge, and the dark beyond the shared screen (not in Explore)
@@ -3792,6 +3790,12 @@
 
   // a little bat for the scenes: o.ko (a fallen ghost: faded, X eyes), o.mouth (0..1), o.alpha
   function miniBat(x, y, r, rgb, o = {}) {
+    // the real bat, in the colours of whoever this stands for
+    const E = window.EchoLooks, who = bats.find((b) => b.rgb === rgb);
+    if (E && window.EchoMoka?.ready) {
+      const look = (who && who.look) || E.PRESETS?.[4]?.look || E.PRESETS?.[4] || null;
+      if (look) { ctx.save(); ctx.globalAlpha *= (o.alpha ?? 1) * (o.ko ? 0.45 : 1); if (o.ko) { ctx.translate(x, y); ctx.rotate(0.5); ctx.translate(-x, -y); } E.draw2D(ctx, look, x, y, r * 1.35, { face: o.face || 1, flap: performance.now() / 380 + (o.ph || 0) }); ctx.restore(); return; }
+    }
     const flap = Math.sin((guide ? guide.t : clock) * (o.ko ? 6 : 16) + (o.ph || 0));
     ctx.save();
     ctx.globalAlpha *= (o.alpha ?? 1) * (o.ko ? 0.45 : 1);
@@ -4179,7 +4183,7 @@
   function frame(dt, context, width, height) {
     ctx = context; W = width; H = height; frameDt = dt;
     if (active && !paused) tickGuide(dt);
-    if (active && !paused) { if (mode === 'client') clientUpdate(dt); else update(dt); }
+    if (active && !paused) { if (mode === 'client') clientUpdate(dt); else update(dt * window.EchoFeel.slow); }
     if (L) render();
   }
 
@@ -4329,7 +4333,7 @@
     guideScene: (k, t = 0) => { if (guide) { guideGo(k); guide.kt = Math.max(0, Math.min(SCENE_T - 0.01, t)); } },
     // run the simulation without drawing (fast balance tests): secs of game time in fixed steps
     simulate(secs, dt = 1 / 30) {
-      for (let t = 0; t < secs && active && !over; t += dt) { if (mode === 'client') clientUpdate(dt); else update(dt); }
+      for (let t = 0; t < secs && active && !over; t += dt) { if (mode === 'client') clientUpdate(dt); else update(dt * window.EchoFeel.slow); }
     },
   };
 })();

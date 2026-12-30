@@ -7,9 +7,6 @@
 <meta name="theme-color" content="#05060c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap">
 <link rel="stylesheet" href="src/hollow/hollow.css">
 <script type="importmap">
 { "imports": { "three": "./src/vendor/three-module/three.module.min.js",
@@ -17,47 +14,51 @@
 </script>
 </head>
 <body>
+<script src="src/icons.js"></script>
+<script src="src/looks.js"></script>
+<script src="src/prefs.js"></script>
 <canvas id="view"></canvas>
 
 <div id="hud" hidden>
+  <div class="top"><div id="hearts" class="fades"></div><div class="line fades" id="finds"><div id="glyphs"></div><div id="seeds"></div></div></div>
   <div id="objective"></div>
-  <div id="glyphs"></div>
-  <div id="seeds"></div>
-  <div id="hearts"></div>
-  <div id="toast"></div>
-  <div id="discovery"><small>Discovered</small><b></b><p></p></div>
+  <div id="toast" role="status"></div>
+  <div id="discovery"><b></b><p></p></div>
   <div id="charge"><i></i></div>
   <div id="camlabel"></div>
+  <div id="prompt"></div>
   <div id="hint"></div>
   <div id="crosshair"></div>
   <div id="vignette"></div>
 </div>
+<div class="corner" id="corner" hidden>
+  <button id="t-cam" class="tb small" aria-label="Change view"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg></button>
+  <button id="t-menu" class="tb small" aria-label="Pause"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg></button>
+</div>
 
 <div id="touch" hidden>
   <div id="stick"><i></i></div>
-  <button id="t-squeak" class="tb big">SQUEAK<small>hold: CALL</small></button>
-  <button id="t-up" class="tb">▲</button>
-  <button id="t-down" class="tb">▼</button>
-  <button id="t-boost" class="tb">BOOST</button>
-  <button id="t-perch" class="tb">GRAB</button>
-  <button id="t-bite" class="tb">BITE</button>
-  <button id="t-cam" class="tb small">VIEW</button>
-  <button id="t-menu" class="tb small">II</button>
+  <button id="t-squeak" class="tb" aria-label="Squeak, hold for a long call"><svg class="i" aria-hidden="true"><use href="#i-echo"/></svg></button>
+  <button id="t-up" class="tb" aria-label="Up"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg></button>
+  <button id="t-down" class="tb" aria-label="Down"><svg class="i" aria-hidden="true"><use href="#i-drop"/></svg></button>
+  <button id="t-boost" class="tb" aria-label="Boost"><svg class="i" aria-hidden="true"><use href="#i-dash"/></svg></button>
+  <button id="t-perch" class="tb" aria-label="Hold on"><svg class="i" aria-hidden="true"><use href="#i-grab"/></svg></button>
+  <button id="t-bite" class="tb" aria-label="Bite"><svg class="i" aria-hidden="true"><use href="#i-bite"/></svg></button>
 </div>
 
 <section id="title" class="panel">
   <div class="card">
-    <h1>Echo Caves<span>The Hollow</span></h1>
-    <p class="lede">The colony is gone. The cave is dark. Squeak to see, but every squeak wakes the cave.</p>
-    <div id="loadbar"><i></i><span>Loading the cave…</span></div>
-    <button id="start" class="primary" disabled>Enter the Hollow</button>
+    <h1>The Hollow</h1>
+    <p class="lede">The colony is gone and the cave is dark. Call out to see it, but every sound wakes something.</p>
+    <div id="loadbar"><i></i><span>Waking the cave</span></div>
+    <button id="start" class="primary" disabled>Fly</button>
     <div class="controls">
-      <div><b>Fly</b> WASD · <b>Up/Down</b> Space / C · <b>Boost</b> Shift</div>
-      <div><b>Look</b> mouse (click to capture) · <b>Free look</b> hold Alt</div>
-      <div><b>Squeak</b> click or F (hold for a long CALL) · <b>Bite</b> right click or Q</div>
-      <div><b>Grab / hang</b> E · <b>View</b> V or 1 2 3 · <b>Journal</b> J · <b>Menu</b> Esc</div>
+      <b>Fly</b><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, up <kbd>Space</kbd>, down <kbd>C</kbd>, fast <kbd>Shift</kbd></span>
+      <b>Call</b><span><kbd>F</kbd> or click, hold for a long call</span>
+      <b>Hold on, bite</b><span><kbd>E</kbd>, <kbd>Q</kbd></span>
+      <b>View, journal</b><span><kbd>V</kbd>, <kbd>J</kbd></span>
     </div>
-    <a class="back" href="index.html">← All game modes</a>
+    <a class="back" href="index.html">All caves</a>
   </div>
 </section>
 
@@ -65,22 +66,22 @@
   <div class="card">
     <h2>Paused</h2>
     <div class="row"><label>View</label>
-      <div class="seg" id="viewseg"><button data-v="side">Side</button><button data-v="third">Third person</button><button data-v="first">First person</button></div></div>
+      <div class="seg" id="viewseg"><button data-v="side">Side</button><button data-v="third">Behind</button><button data-v="first">Moka's eyes</button></div></div>
     <div class="row"><label>Look sensitivity</label><input id="s-sens" type="range" min="0.3" max="2.5" step="0.05" value="1"></div>
     <div class="row"><label>Field of view</label><input id="s-fov" type="range" min="60" max="105" step="1" value="78"><output id="o-fov">78°</output></div>
     <div class="row"><label>Camera motion</label><input id="s-motion" type="range" min="0" max="1" step="0.05" value="1"></div>
     <div class="row"><label>Invert look</label><input id="s-invert" type="checkbox"></div>
     <div class="row"><label>Comfort vignette</label><input id="s-vig" type="checkbox"></div>
     <div class="row"><label>Graphics</label>
-      <div class="seg" id="qseg"><button data-q="low">Fast</button><button data-q="high">Pretty</button></div></div>
+      <div class="seg" id="qseg"><button data-q="low">Light</button><button data-q="high">Full</button></div></div>
     <div class="row"><label>Volume</label><input id="s-vol" type="range" min="0" max="1" step="0.05" value="0.8"></div>
-    <div class="btns"><button id="resume" class="primary">Resume</button><button id="journal-btn">Journal</button><a href="index.html" class="btn">All game modes</a></div>
+    <div class="btns"><button id="resume" class="primary">Resume</button><button id="journal-btn" class="btn ghost">Journal</button><a href="index.html" class="btn ghost">All caves</a></div>
   </div>
 </section>
 
 <section id="journal" class="panel" hidden>
   <div class="card">
-    <h2>Moka's journal</h2>
+    <h2>Journal</h2>
     <ul id="jlist"></ul>
     <div class="btns"><button id="jclose" class="primary">Close</button></div>
   </div>
@@ -90,7 +91,7 @@
   <div class="card">
     <h2>Out under the moon</h2>
     <p id="endtext"></p>
-    <div class="btns"><button id="again" class="primary">Fly it again</button><a href="index.html" class="btn">All game modes</a></div>
+    <div class="btns"><button id="again" class="primary">Fly it again</button><a href="index.html" class="btn ghost">All caves</a></div>
   </div>
 </section>
 

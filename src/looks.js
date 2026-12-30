@@ -993,8 +993,8 @@
       g.beginPath(); g.ellipse(64, 96, 38, 30, 0, 0, Math.PI * 2); g.fill();
     });
   }
-  function rig3D(T, look) {
-    if (window.EchoMoka?.ready) { const k = window.EchoMoka.rig(ready(look)); if (k) return k; }
+  function rig3D(T, look, o) {
+    if (window.EchoMoka?.ready) { const k = window.EchoMoka.rig(ready(look), o); if (k) return k; }
     const L = ready(look), S = KIND_SHAPE[L.kind];
     const ghost = L.kind === 'ghost', crystal = L.kind === 'crystal', glow = ghost || crystal;
     const mats = [];

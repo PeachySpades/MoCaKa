@@ -26,7 +26,13 @@ export class Creatures {
   }
   noise(pos, loud) { this.hush.hear(pos, loud); }
   calm() { this.hush.calm(); }
-  bite(pos, dir, onEat) { if (this.moths.eat(pos, dir)) onEat(); }
+  // is there anything within reach of a bite?
+  near(p, r) { return this.hush.reach(p, r) || this.moths.list.some((m) => !(m.dead > 0) && m.p.distanceTo(p) < r); }
+  // the Hush can be driven off: a bite on it while it hunts or lunges. -> 'hush' | 'moth' | null
+  bite(pos, dir, onEat) {
+    const h = this.hush; if (h.reach(pos, 2.7) && _v.subVectors(h.position, pos).normalize().dot(dir) > -0.2) { h.bitten(dir); return 'hush'; }
+    if (this.moths.eat(pos, dir)) { onEat(); return 'moth'; } return null;
+  }
 
   update(dt, time, bat, hurt, active) {
     if (dt > 0 && active) {
@@ -162,6 +168,7 @@ class Hush {
     this.snap();
   }
   hear(pos, loud, quiet = false) {
+    if (this.wary > 0 || this.state === 'recoil') return;
     const d = this.position.distanceTo(pos);
     const reach = loud * (this.state === 'sleep' ? 0.75 : 1.15);
     if (d > reach) return;
@@ -172,6 +179,9 @@ class Hush {
     if (!quiet) this.repath = 0;
   }
   calm() { this.set('return'); this.target.copy(this.den); this.repath = 0; }
+  reach(p, r) { return ['hunt', 'tell', 'lunge', 'listen', 'search'].includes(this.state) && this.position.distanceTo(p) < r; }
+  // bitten: thrown back along the bite, then it slinks home and stays wary for a while
+  bitten(dir) { this.set('recoil'); this.push = dir.clone(); this.wary = 12; this.hit = true; }
   set(s) {
     if (this.state === s) return;
     this.state = s; this.t = 0;
@@ -190,7 +200,7 @@ class Hush {
   }
 
   update(dt, time, bat, hurt) {
-    this.t += dt; this.repath -= dt;
+    this.t += dt; this.repath -= dt; this.wary = Math.max(0, (this.wary || 0) - dt);
     let speed = 0, anim = 'sleep';
     const dBat = this.position.distanceTo(bat.pos);
     switch (this.state) {
@@ -201,10 +211,18 @@ class Hush {
         const dT = this.position.distanceTo(this.target);
         if (dT < 3.2) { this.set('listen'); }
         if (hurt && dBat < 4.6 && (bat.noise > 0.05 || bat.state === 'fly') && this.o.field.clear(this.position.clone().addScaledVector(this.normal, 0.6), bat.pos, 0.1)) {
-          this.set('lunge'); this.lungeFrom = this.position.clone(); this.lungeTo = bat.pos.clone().addScaledVector(bat.vel, 0.22);
-          this.hit = false; this.o.sound?.hushLunge(this.position);
+          this.set('tell'); this.o.sound?.hushClick(this.position, true);
         }
         break;
+      }
+      // it gathers itself first: a third of a second to see it coming
+      case 'tell': {
+        anim = 'listen'; this.fwd.lerp(_v.subVectors(bat.pos, this.position).normalize(), Math.min(1, dt * 12)).normalize();
+        if (this.t > 0.34) { this.set('lunge'); this.lungeFrom = this.position.clone(); this.lungeTo = bat.pos.clone().addScaledVector(bat.vel, 0.22); this.hit = false; this.o.sound?.hushLunge(this.position); }
+        break;
+      }
+      case 'recoil': {
+        anim = 'lunge'; const v = Math.max(0, 1 - this.t / 0.5); this.position.addScaledVector(this.push, 9 * v * dt); this.snap(Math.min(1, dt * 6)); if (this.t > 0.85) { this.calm(); } break;
       }
       case 'lunge': {
         anim = 'lunge';
@@ -226,7 +244,7 @@ class Hush {
         this.lost = (this.lost || 0) + dt;
         break;
       }
-      case 'return': anim = 'crawl'; speed = 3.6; if (this.position.distanceTo(this.den) < 2) { this.set('sleep'); } break;
+      case 'return': anim = 'crawl'; speed = this.wary > 6 ? 7.5 : 3.6; if (this.position.distanceTo(this.den) < 2) { this.set('sleep'); } break;
     }
     if (speed && dt) {
       if (this.repath <= 0) { this.repath = 1.1; this.pathPts = this.o.nav.path(this.position, this.target) || []; }
@@ -254,7 +272,9 @@ class Hush {
     _m.makeBasis(_v.crossVectors(up, f).normalize(), up, f);
     _q.setFromRotationMatrix(_m);
     this.root.quaternion.slerp(_q, 1 - Math.exp(-10 * dt));
-    this.root.position.copy(this.position).addScaledVector(up, -0.32);
+    // (gathering for a lunge it sinks down and pulls back; bitten, it shudders)
+    const sq = this.state === 'tell' ? Math.min(1, this.t / 0.26) : 0, sh = this.state === 'recoil' ? Math.sin(this.t * 60) * 0.07 * Math.max(0, 1 - this.t / 0.5) : 0;
+    this.model.scale.set(1 + 0.10 * sq, 1 - 0.20 * sq, 1 - 0.10 * sq); this.root.position.copy(this.position).addScaledVector(up, -0.32 - 0.06 * sq).addScaledVector(f, -0.32 * sq + sh);
     if (this.mixer) {
       for (const [n, a] of Object.entries(this.actions)) {
         const want = n === anim ? 1 : 0;

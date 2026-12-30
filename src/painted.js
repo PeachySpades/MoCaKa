@@ -109,6 +109,11 @@
   }
 
   const LIGHT = /* glsl */`
+    #ifdef SIDE
+    #define SIDE_ 1.0
+    #else
+    #define SIDE_ 0.0
+    #endif
     uniform sampler2D tLight, tBrush; uniform vec2 uSize, uOrg, uFar; uniform float uTime, uAmb, uLava, uIce;
     uniform vec3 uLo, uMid, uHi, uAcc, uRock, uKey, uShade, uFog, uGlow;
     // echo light at a floor point, its edge broken up like a dry brush. a: rock already heard here
@@ -181,7 +186,7 @@
           vec4 e = echoAt(vW.xz + N.xz * 0.45, b.r);
           float pool = poolAt(vW.xz, b.r), out_ = vI.b;
           #endif
-          vec3 L = mix(uShade * 0.62, uKey, lit) * (uAmb + 0.62 * pool * (1.0 - out_) + 0.10 * out_);
+          vec3 L = mix(uShade * 0.62, uKey, lit) * (max(uAmb, 0.17 * (1.0 - SIDE_)) + 0.62 * pool * (1.0 - out_) + 0.10 * out_);
           L += e.rgb * (0.35 + 0.95 * lit) * (1.0 - out_);
           #ifdef SIDE
             #if !defined(LEAF) && !defined(PROP)
