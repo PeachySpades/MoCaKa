@@ -221,8 +221,21 @@
     }
     S.s.remove(k.group); k.dispose(); job.strip.c = out;
   }
+  // a seat card's portrait: Moka sitting, three-quarter view, larger than the flight frames
+  const PC = 420;
+  function bakePortrait(job) {
+    const S = studio(), k = rig(job.look), out = document.createElement('canvas'); out.width = out.height = PC;
+    S.r.setSize(PC, PC, false); const cam = new T.OrthographicCamera(-0.62, 0.62, 0.78, -0.46, 0.1, 10); cam.position.set(0, 0.25, 4); cam.lookAt(0, 0.14, 0);
+    k.group.rotation.y = 0.34; k.U.uRim.value.set(0.55, 0.72, 0.90); S.s.add(k.group); k.drive({ pose: 'perch' }, 0.6); S.r.clear(); S.r.render(S.s, cam); out.getContext('2d').drawImage(S.c, 0, 0);
+    S.s.remove(k.group); k.dispose(); S.r.setSize(CELL, CELL, false); job.strip.c = out;
+  }
+  function portrait(ctx, look, key, x, y, size) {
+    if (!src) { load(); return false; } const id = key + '/p'; let s = strips.get(id);
+    if (!s) { s = { c: null }; strips.set(id, s); queue.push({ look, strip: s, portrait: 1 }); if (!pumping) { pumping = true; setTimeout(pump, 0); } }
+    if (!s.c) return false; ctx.drawImage(s.c, x - size / 2, y - size / 2, size, size); return true;
+  }
   let pumping = false;
-  function pump() { if (!queue.length) { pumping = false; return; } bake(queue.shift()); setTimeout(pump, 0); }
+  function pump() { if (!queue.length) { pumping = false; return; } const j = queue.shift(); j.portrait ? bakePortrait(j) : bake(j); dispatchEvent(new Event('echo-sprite')); setTimeout(pump, 0); }
   // draws at (x, y) with body radius r; false while the picture is not ready yet
   function sprite(ctx, look, key, x, y, r, o = {}) {
     if (!src) { load(); return false; }
@@ -236,5 +249,5 @@
     ctx.drawImage(s.c, i * CELL, 0, CELL, CELL, -d / 2, -d / 2, d, d); ctx.restore(); return true;
   }
 
-  window.EchoMoka = { load, rig, sprite, pick: (n) => (src ? pick(n) : null), get ready() { return !!src; }, when(f) { if (src) f(); else { waiting.push(f); load(); } }, clip: (n) => src?.clips[n] };
+  window.EchoMoka = { load, rig, sprite, portrait, pick: (n) => (src ? pick(n) : null), get ready() { return !!src; }, when(f) { if (src) f(); else { waiting.push(f); load(); } }, clip: (n) => src?.clips[n] };
 })();

@@ -1471,173 +1471,6 @@
     { id: 'acc', name: 'Hats', short: 'Hats', icon: 'hat', fields: [['hat', 'Hats']] },
   ];
 
-  const CSS = `
-.lk-overlay{position:fixed;inset:0;z-index:1000;box-sizing:border-box;overflow:hidden;
-  --pad:10px;--gap:8px;--head:40px;--doneh:52px;--r:18px;--fs:1rem;--arrow:54px;--side:clamp(96px,17%,230px);
-  padding:max(var(--pad),env(safe-area-inset-top,0px)) max(calc(var(--pad) + 4px),env(safe-area-inset-right,0px)) max(var(--pad),env(safe-area-inset-bottom,0px)) max(calc(var(--pad) + 4px),env(safe-area-inset-left,0px));
-  background:radial-gradient(ellipse 60% 70% at 50% 60%,rgba(70,40,170,.22),rgba(5,6,22,.5) 75%,rgba(5,6,22,.72));
-  font-family:"Fredoka","Nunito","Arial Rounded MT Bold",system-ui,sans-serif;color:#f2f0ff;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
-  animation:lk-in .22s ease-out}
-.lk-overlay.solid{background:radial-gradient(ellipse at 50% 55%,#3a2496,#1a1050 55%,#070814)}
-@keyframes lk-in{from{opacity:0;transform:scale(1.03)}}
-.lk-overlay *{box-sizing:border-box}
-.lk-overlay button{font-family:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.lk-overlay svg{flex:none}
-.lk-shell{position:relative;width:100%;height:100%;max-width:1320px;margin:0 auto;display:grid;
-  grid-template-columns:var(--side) minmax(0,1fr) var(--side);
-  grid-template-rows:var(--head) minmax(0,1fr) var(--doneh);
-  grid-template-areas:"back title dice" "cats stage ." "cats stage done";gap:var(--gap) calc(var(--gap) + 4px)}
-/* buttons */
-.lk-pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:100%;max-height:44px;padding:0 16px 0 10px;border-radius:999px;cursor:pointer;
-  border:2px solid rgba(160,150,255,.5);background:rgba(16,16,50,.62);color:#f2f0ff;font-size:calc(var(--fs)*1.02);font-weight:700;line-height:1;white-space:nowrap;
-  box-shadow:0 0 14px rgba(120,100,255,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:transform .1s,box-shadow .2s}
-.lk-pill:active,.lk-arrow:active,.lk-cat:active,.lk-sub:active{transform:scale(.94)}
-.lk-pill svg{width:1.15em;height:1.15em}
-.lk-overlay button:focus-visible{outline:2px solid #4adeff;outline-offset:2px}
-.lk-back{grid-area:back;justify-self:start;align-self:center}
-.lk-dice{grid-area:dice;justify-self:end;align-self:center;padding:0 14px 0 10px;color:#ffe9a8;border-color:rgba(255,210,63,.55);box-shadow:0 0 14px rgba(255,190,70,.25)}
-.lk-dice.spin svg{animation:lk-spin .45s ease-out}
-@keyframes lk-spin{to{transform:rotate(360deg) scale(1.1)}}
-.lk-done{grid-area:done;justify-self:stretch;align-self:stretch;max-height:none;padding:0 14px;gap:8px;border-radius:999px;
-  border:3px solid #7dff4a;background:linear-gradient(180deg,rgba(30,70,20,.88),rgba(10,30,10,.92));color:#f4ffe9;font-size:calc(var(--fs)*1.4);
-  box-shadow:0 0 24px rgba(125,255,74,.5),inset 0 0 16px rgba(125,255,74,.25);text-shadow:0 0 10px rgba(125,255,74,.55)}
-.lk-done svg{width:1em;height:1em;color:#b8ff8a}
-/* top: the title */
-.lk-title{grid-area:title;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;line-height:1.1}
-.lk-title h2{max-width:100%;margin:0;font-size:calc(var(--fs)*1.7);font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 0 rgba(20,10,60,.6),0 0 18px rgba(170,150,255,.55)}
-.lk-title p{display:none;margin:3px 0 0;max-width:100%;font-size:calc(var(--fs)*.9);font-weight:500;color:#d6d0ff;white-space:nowrap;text-shadow:0 1px 4px #000}
-/* left: category cards */
-.lk-cats{grid-area:cats;display:flex;flex-direction:column;gap:calc(var(--gap) * .8);min-height:0}
-.lk-cat{flex:1 1 0;min-height:0;max-height:72px;display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:calc(var(--r) * .8);cursor:pointer;text-align:left;
-  border:2px solid rgba(150,170,255,.24);background:linear-gradient(180deg,rgba(30,30,84,.7),rgba(12,12,40,.78));color:#e9e6ff;
-  font-size:var(--fs);font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:border-color .15s,box-shadow .15s,transform .1s}
-.lk-cat svg{width:1.7em;height:1.7em;color:var(--ic);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--ic) 60%,transparent))}
-.lk-cat span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lk-cat.on{border-color:#4adeff;color:#fff;background:linear-gradient(180deg,rgba(40,70,140,.72),rgba(14,24,64,.82));
-  box-shadow:0 0 16px rgba(74,222,255,.55),inset 0 0 14px rgba(74,222,255,.22)}
-/* centre: the part switcher, then the bat on its pedestal */
-.lk-stage{grid-area:stage;min-height:0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:calc(var(--gap) * .5)}
-.lk-subs{flex:none;display:flex;gap:4px;max-width:100%;padding:3px;border-radius:999px;background:rgba(6,8,30,.6);border:1px solid rgba(150,170,255,.22)}
-.lk-sub{flex:0 1 auto;min-width:0;height:calc(var(--fs)*1.85);padding:0 1em;border-radius:999px;border:0;background:transparent;color:#a9b0e0;font-size:calc(var(--fs)*.86);font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lk-sub.on{color:#06202a;background:linear-gradient(95deg,#4adeff,#7fb8ff);box-shadow:0 0 12px rgba(74,222,255,.5)}
-.lk-subs.one .lk-sub{cursor:default}
-.lk-view{position:relative;flex:1 1 auto;align-self:stretch;min-height:0;min-width:0;container-type:size}
-.lk-view canvas{position:absolute;left:0;width:100%;height:100%;top:0}
-@supports (height:1cqw){.lk-view canvas{height:min(100%,90cqw);top:clamp(0px,calc(50% - 45cqw),calc(100% - 90cqw))}}
-.lk-ped{pointer-events:none}
-.lk-big{z-index:1}
-.lk-arrow{position:absolute;z-index:3;top:50%;width:var(--arrow);height:var(--arrow);margin-top:calc(var(--arrow) / -2);display:grid;place-items:center;padding:0;border-radius:50%;cursor:pointer;
-  border:2px solid rgba(190,200,255,.6);background:rgba(16,16,50,.74);color:#fff;box-shadow:0 0 16px rgba(120,100,255,.4);transition:transform .1s}
-.lk-arrow svg{width:52%;height:52%}
-.lk-prev{left:0}.lk-next{right:0}
-.lk-namebox{position:absolute;z-index:3;left:0;right:0;bottom:0;display:grid;justify-items:center;gap:5px;pointer-events:none}
-.lk-name{min-width:9.5em;max-width:calc(100% - 2 * var(--arrow) - 8px);padding:.42em 1.2em;border-radius:999px;text-align:center;font-size:calc(var(--fs)*1.12);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  background:rgba(14,14,44,.86);border:2px solid rgba(150,170,255,.3);box-shadow:0 4px 14px rgba(0,0,0,.4),0 0 12px rgba(120,100,255,.2)}
-.lk-dots{display:flex;align-items:center;gap:6px;height:12px;padding:0 8px;border-radius:999px;background:rgba(10,10,34,.55)}
-.lk-dots i{width:6px;height:6px;border-radius:50%;background:rgba(200,200,255,.45)}
-.lk-dots i.on{width:9px;height:9px;background:#fff;box-shadow:0 0 6px #fff}
-.lk-dots b{font-size:.72rem;font-weight:600;color:#cfd0ff;letter-spacing:.04em}
-/* tall screens: more room, the tag line shows */
-@media (min-height:560px){.lk-overlay{--pad:16px;--gap:12px;--head:62px;--doneh:62px;--r:20px;--fs:1.1rem;--arrow:64px}.lk-title p{display:block}}
-/* phones held sideways */
-@media (max-height:460px){
-  .lk-overlay{--pad:8px;--gap:7px;--head:36px;--doneh:44px;--r:16px;--fs:.92rem;--arrow:46px}
-}
-@media (max-height:400px){
-  .lk-overlay{--pad:6px;--gap:6px;--head:32px;--doneh:40px;--r:14px;--fs:.84rem;--arrow:42px}
-  .lk-title h2{font-size:calc(var(--fs)*1.55)}
-  .lk-cat{flex-direction:column;justify-content:center;gap:2px;padding:2px 4px;text-align:center;font-size:calc(var(--fs)*.9)}
-  .lk-cat svg{width:1.9em;height:1.9em}
-  .lk-pill{padding:0 12px 0 8px}
-  .lk-dots{height:10px}
-  .lk-name{padding:.36em 1em;min-width:8em}
-}
-@media (max-height:400px) and (min-width:760px){.lk-cat{flex-direction:row;justify-content:flex-start;gap:8px;padding:0 10px;text-align:left;font-size:var(--fs)}.lk-cat svg{width:1.6em;height:1.6em}}
-@media (max-width:620px){.lk-overlay{--side:92px}.lk-title h2{font-size:calc(var(--fs)*1.35)}.lk-done{font-size:calc(var(--fs)*1.2);padding:0 10px}}
-@media (max-aspect-ratio:1/1){
-  .lk-shell{grid-template-columns:1fr 1fr;grid-template-rows:var(--head) auto auto minmax(0,1fr) var(--doneh);
-    grid-template-areas:"back dice" "title title" "cats cats" "stage stage" "done done"}
-  .lk-cats{flex-direction:row}.lk-cat{flex-direction:column;justify-content:center;gap:2px;padding:6px 2px;font-size:calc(var(--fs)*.8);text-align:center}
-}
-`;
-  const ICONS = {
-    prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
-    next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
-    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6"/></svg>',
-    dice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><g fill="currentColor" stroke="none"><circle cx="8.3" cy="8.3" r="1.6"/><circle cx="15.7" cy="8.3" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="8.3" cy="15.7" r="1.6"/><circle cx="15.7" cy="15.7" r="1.6"/></g></svg>',
-    body: '<svg viewBox="0 0 64 40"><path fill="currentColor" d="M32 9c-3 0-5 1-6 3l-2-6-2 8C16 8 8 7 1 12c5 1 9 4 10 9 3-2 7-2 10 0 1-2 3-3 5-2 1 5 3 9 6 9s5-4 6-9c2-1 4 0 5 2 3-2 7-2 10 0 1-5 5-8 10-9-7-5-15-4-21 2l-2-8-2 6c-1-2-3-3-6-3z"/></svg>',
-    wings: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M2.5 19.5C4 11 10 4.5 21.5 3.5c-1.2 3.4-1.1 6.6.2 9.8-2.3-1.1-4.4-.9-5.6 1.1-1.1-1.6-3.2-2.1-4.9-1.1-.9 2.6-4.5 5-8.7 6.2z"/><path d="M21.5 3.5L9 14" stroke="rgba(10,10,40,.45)" stroke-width="1.3"/></svg>',
-    face: '<svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M1.5 9.2C1.5 7.4 2.7 6.3 4.4 6.3c2.8 0 4.6 1.6 7.6 1.6s4.8-1.6 7.6-1.6c1.7 0 2.9 1.1 2.9 2.9 0 4.4-2.6 7.6-6 7.6-2.1 0-3.4-1.3-4.5-2.9-1.1 1.6-2.4 2.9-4.5 2.9-3.4 0-6-3.2-6-7.6zM7.3 8.6a2.4 2.1 0 1 0 0 4.2 2.4 2.1 0 1 0 0-4.2zm9.4 0a2.4 2.1 0 1 0 0 4.2 2.4 2.1 0 1 0 0-4.2z"/></svg>',
-    hat: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M7.5 4.5c0-.8.7-1.5 1.5-1.5h6c.8 0 1.5.7 1.5 1.5v9h-9z"/><path fill="rgba(10,10,40,.5)" d="M7.5 10.5h9v2.2h-9z"/><path fill="currentColor" d="M2.5 16c0-1.1 1.6-2 3.5-2h12c1.9 0 3.5.9 3.5 2s-1.6 2.2-3.5 2.2H6c-1.9 0-3.5-1.1-3.5-2.2z"/></svg>',
-  };
-
-  // the stone pedestal under the 3D bat, matched to preview3D's camera and glow ring
-  function paintPedestal(cv, look, zoom) {
-    const w = cv.clientWidth, h = cv.clientHeight;
-    if (!w || !h) return null;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    const g = cv.getContext('2d');
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const half = Math.tan((15 * Math.PI) / 180), a = w / h;
-    const dist = Math.max(0.95 / half, 1.12 / (half * a)) / zoom;
-    const cam = [0, 0.12, dist], f0 = [0, -0.08, -dist], fl = Math.hypot(f0[1], f0[2]);
-    const F = [0, f0[1] / fl, f0[2] / fl], U = [0, -F[2], F[1]]; // up, at right angles to the view
-    const up = U[1] < 0 ? [0, -U[1], -U[2]] : U;
-    const P = (x, y, z) => {
-      const v = [x - cam[0], y - cam[1], z - cam[2]];
-      const zc = v[1] * F[1] + v[2] * F[2], yc = v[1] * up[1] + v[2] * up[2];
-      return [w / 2 + (x / (zc * half * a)) * (w / 2), h / 2 - (yc / (zc * half)) * (h / 2)];
-    };
-    const R = 0.98, Y = -0.64, TH = 0.2;
-    const [cx, cy] = P(0, Y, 0), rx = P(R, Y, 0)[0] - cx;
-    const ry = Math.max(4, (P(0, Y, R)[1] - P(0, Y, -R)[1]) / 2);
-    const depth = P(0, Y - TH, R)[1] - P(0, Y, R)[1];
-    g.clearRect(0, 0, w, h);
-    // soft purple glow behind and below
-    let gr = g.createRadialGradient(cx, cy, rx * 0.2, cx, cy, rx * 1.5);
-    gr.addColorStop(0, 'rgba(150,100,255,.5)'); gr.addColorStop(0.5, 'rgba(110,70,230,.2)'); gr.addColorStop(1, 'rgba(80,40,200,0)');
-    g.fillStyle = gr; g.save(); g.translate(cx, cy); g.scale(1, 0.62); g.beginPath(); g.arc(0, 0, rx * 1.5, 0, Math.PI * 2); g.fill(); g.restore();
-    // the side of the stone, a little lumpy
-    const seg = 28, lump = (i) => 1 + Math.sin(i * 2.7) * 0.012 + Math.sin(i * 5.3) * 0.008;
-    g.beginPath();
-    for (let i = 0; i <= seg; i++) {
-      const t = Math.PI * (i / seg), k = lump(i);
-      g.lineTo(cx + Math.cos(t) * rx * k * -1, cy + Math.sin(t) * ry * k + depth * (0.92 + Math.sin(i * 3.1) * 0.08));
-    }
-    for (let i = seg; i >= 0; i--) { const t = Math.PI * (i / seg); g.lineTo(cx - Math.cos(t) * rx, cy + Math.sin(t) * ry); }
-    g.closePath();
-    gr = g.createLinearGradient(0, cy, 0, cy + ry + depth);
-    gr.addColorStop(0, '#3b3170'); gr.addColorStop(0.5, '#251d4e'); gr.addColorStop(1, '#130e2c');
-    g.fillStyle = gr; g.fill();
-    // stone joints down the side
-    g.strokeStyle = 'rgba(8,5,26,.55)'; g.lineWidth = Math.max(1, rx * 0.012);
-    for (const u of [-0.72, -0.38, 0.05, 0.44, 0.78]) {
-      const x = cx + u * rx, y = cy + Math.sqrt(Math.max(0, 1 - u * u)) * ry;
-      g.beginPath(); g.moveTo(x, y + 1); g.lineTo(x + rx * 0.02, y + depth * 0.9); g.stroke();
-    }
-    // the flat top
-    gr = g.createRadialGradient(cx - rx * 0.2, cy - ry * 0.4, rx * 0.05, cx, cy, rx * 1.05);
-    gr.addColorStop(0, '#6a5cae'); gr.addColorStop(0.55, '#4a3e8c'); gr.addColorStop(1, '#2f2766');
-    g.fillStyle = gr;
-    g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = 'rgba(190,175,255,.5)'; g.lineWidth = Math.max(1, rx * 0.012);
-    g.beginPath(); g.ellipse(cx, cy, rx * 0.995, ry * 0.99, 0, Math.PI * 1.02, Math.PI * 1.98); g.stroke();
-    // cracks and an inner carved ring
-    g.strokeStyle = 'rgba(20,14,50,.5)'; g.lineWidth = Math.max(1, rx * 0.01);
-    g.beginPath(); g.ellipse(cx, cy, rx * 0.8, ry * 0.8, 0, 0, Math.PI * 2); g.stroke();
-    g.beginPath();
-    g.moveTo(cx - rx * 0.62, cy - ry * 0.2); g.lineTo(cx - rx * 0.45, cy - ry * 0.05); g.lineTo(cx - rx * 0.5, cy + ry * 0.3);
-    g.moveTo(cx + rx * 0.5, cy - ry * 0.45); g.lineTo(cx + rx * 0.35, cy - ry * 0.2); g.lineTo(cx + rx * 0.42, cy + ry * 0.12);
-    g.stroke();
-    // a faint glow of the bat's own colour on top
-    gr = g.createRadialGradient(cx, cy, 0, cx, cy, rx * 0.75);
-    gr.addColorStop(0, shade(look.body, 0.2, 0.4)); gr.addColorStop(1, shade(look.body, 0, 0));
-    g.fillStyle = gr; g.save(); g.translate(cx, cy); g.scale(1, ry / rx); g.beginPath(); g.arc(0, 0, rx * 0.75, 0, Math.PI * 2); g.fill(); g.restore();
-    return { cx, cy, rx, ry, bottom: cy + ry + depth };
-  }
-
-  const ICON_COL = { body: '#6fe7ff', wings: '#ff7ad9', face: '#d08bff', hat: '#ff8ae0' };
 
   // a copy of look wearing option id of field f (a new kind brings its own parts and colours)
   function withOpt(look, f, id) {
@@ -1656,165 +1489,57 @@
   // onClose(look, { cancelled }): Done saves and passes the new look; Back passes the saved one
   function openEditor(onClose) {
     if (ed) ed.close(false);
-    if (!document.getElementById('lk-style')) { const st = el('style'); st.id = 'lk-style'; st.textContent = CSS; document.head.appendChild(st); }
-    const state = { look: mine(), group: 0, sub: GROUPS.map(() => 0) };
-    const root = el('div', 'lk-overlay');
-    root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Customize your bat');
+    const stops = GROUPS.flatMap((G) => G.fields.map(([f, n]) => ({ f, name: f === 'kind' ? 'Bat' : n || G.name })));
+    let look = mine(), at = 0;
+    const M = window.EchoMenu, live = () => !!(M && M.ready);
+    const root = el('div', 'lk-overlay'), I = (n) => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
+    root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Change your bat');
     root.innerHTML = `
-      <div class="lk-shell">
-        <button class="lk-pill lk-back" aria-label="Back without saving">${ICONS.prev}<span>Back</span></button>
-        <div class="lk-title"><h2>Customize Your Bat</h2><p>Make it yours. Look fierce.</p></div>
-        <button class="lk-pill lk-dice" aria-label="Random bat">${ICONS.dice}<span>Random</span></button>
-        <nav class="lk-cats" role="tablist" aria-label="Parts">${GROUPS.map((G, i) => `<button class="lk-cat" role="tab" data-i="${i}" style="--ic:${ICON_COL[G.icon]}" aria-label="${G.name}">${ICONS[G.icon]}<span>${G.short}</span></button>`).join('')}</nav>
-        <section class="lk-stage">
-          <div class="lk-subs" role="tablist"></div>
-          <div class="lk-view">
-            <canvas class="lk-ped" aria-hidden="true"></canvas>
-            <canvas class="lk-big" aria-label="Your bat. Drag to spin it, flick it sideways to change."></canvas>
-            <button class="lk-arrow lk-prev" aria-label="Previous option">${ICONS.prev}</button>
-            <button class="lk-arrow lk-next" aria-label="Next option">${ICONS.next}</button>
-            <div class="lk-namebox"><div class="lk-name" aria-live="polite"></div><div class="lk-dots" aria-hidden="true"></div></div>
-          </div>
-        </section>
-        <button class="lk-pill lk-done" aria-label="Done, save my bat">${ICONS.check}<span>Done</span></button>
-      </div>`;
-    document.body.appendChild(root);
-    const $ = (s) => root.querySelector(s);
-    const big = $('.lk-big'), ped = $('.lk-ped'), view = $('.lk-view'), subsEl = $('.lk-subs');
-    const nameEl = $('.lk-name'), dotsEl = $('.lk-dots'), namebox = $('.lk-namebox');
-    const cats = [...root.querySelectorAll('.lk-cat')];
-
-    // the painted menu cave (backdrop.js) sits just under the creator while it is open
-    const bd = document.getElementById('backdrop'), bdZ = bd ? bd.style.zIndex : '';
-    if (bd) bd.style.zIndex = '999';
-    const solid = () => root.classList.toggle('solid', !bd || bd.hidden);
-    solid();
-
-    // keep the game from reacting to touches and keys while the creator is open
-    const stop = (e) => e.stopPropagation();
-    for (const ty of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'click', 'wheel']) root.addEventListener(ty, stop);
-    // ↑ ↓ walk every part in order (Body: Bat, Colours, then Wings, ...)
-    const stops = GROUPS.flatMap((G, g) => G.fields.map((_, k) => [g, k]));
-    const onKey = (e) => {
-      if (!ed) return;
-      e.stopPropagation();
-      if (e.type !== 'keydown') return;
-      if (e.key === 'Escape') { e.preventDefault(); close(false); }
-      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); step(e.key === 'ArrowLeft' ? -1 : 1); }
-      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-        e.preventDefault();
-        const at = stops.findIndex(([g, k]) => g === state.group && k === state.sub[g]);
-        const [g, k] = stops[(at + (e.key === 'ArrowUp' ? -1 : 1) + stops.length) % stops.length];
-        state.sub[g] = k;
-        pickGroup(g);
-      }
-    };
-    window.addEventListener('keydown', onKey, true);
-    window.addEventListener('keyup', onKey, true);
-
-    const ZOOM = 1;
-    const preview = preview3D(big, () => state.look, { zoom: ZOOM });
-    const field = () => GROUPS[state.group].fields[state.sub[state.group]][0];
-    const list = () => OPTIONS[field()];
-
-    function setField(f, id) {
-      state.look = withOpt(state.look, f, id);
-      preview.refresh();
-      update();
-    }
-    function step(d) {
-      const f = field(), L = list(), n = L.length;
-      let i = L.findIndex((o) => o.id === state.look[f]);
-      i = i < 0 ? (d > 0 ? 0 : n - 1) : (((i + d) % n) + n) % n;
-      setField(f, L[i].id);
-    }
-
-    function drawSubs() {
-      const G = GROUPS[state.group];
-      subsEl.classList.toggle('one', G.fields.length < 2);
-      subsEl.setAttribute('aria-label', G.name);
-      subsEl.innerHTML = G.fields.map(([f, n], k) => `<button class="lk-sub${k === state.sub[state.group] ? ' on' : ''}" role="tab" aria-selected="${k === state.sub[state.group]}" data-k="${k}">${esc(n)}</button>`).join('');
-    }
-    function pickGroup(i) {
-      state.group = i;
-      cats.forEach((c, k) => { c.classList.toggle('on', k === i); c.setAttribute('aria-selected', String(k === i)); });
-      drawSubs();
-      update();
-    }
-    cats.forEach((c, i) => c.addEventListener('click', () => pickGroup(i)));
-    subsEl.addEventListener('click', (e) => {
-      const b = e.target.closest('.lk-sub');
-      if (!b) return;
-      const k = +b.dataset.k;
-      if (k === state.sub[state.group]) return;
-      state.sub[state.group] = k;
-      drawSubs();
-      update();
-    });
-
-    let pedKey = '', pedSize = '';
+      <canvas class="lk-big" aria-hidden="true"></canvas>
+      <div class="lk-side">
+        <button class="quiet back lk-back" type="button" aria-label="Back without saving">${I('back')}<span>Back</span></button>
+        <h2>Your bat</h2>
+        <div class="lk-rows">${stops.map((r, i) => `<div class="lk-row" data-i="${i}" role="group" aria-label="${r.name}"><span>${r.name}</span><button type="button" data-d="-1" aria-label="Previous ${r.name}">${I('back')}</button><b aria-live="polite"></b><button type="button" data-d="1" aria-label="Next ${r.name}">${I('arrow')}</button></div>`).join('')}</div>
+        <div class="lk-foot"><button class="btn primary lk-done" type="button">Keep this look</button><button class="btn ghost lk-dice" type="button">${I('dice')}<span>Surprise me</span></button></div>
+      </div>
+      <p class="lk-tip small">Drag to turn. Flick to change.</p>`;
+    document.body.appendChild(root); document.body.classList.add('dressing');
+    const $ = (q) => root.querySelector(q), rows = [...root.querySelectorAll('.lk-row')], big = $('.lk-big');
+    // without the 3D cave (no WebGL) the bat is drawn on its own canvas
+    let preview = null; const alone = setTimeout(() => { if (!live() && ed) { preview = preview3D(big, () => look, { zoom: 1 }); root.classList.add('alone'); } }, 1500);
+    const show = () => { if (live()) M.look(look); preview?.refresh(); };
     function update() {
-      const f = field(), L = list(), i = L.findIndex((o) => o.id === state.look[f]);
-      nameEl.textContent = i >= 0 ? L[i].name : f === 'scheme' ? 'Custom colours' : fieldName(f);
-      if (L.length <= 7) dotsEl.innerHTML = L.map((o, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('');
-      else dotsEl.innerHTML = `<b>${i >= 0 ? i + 1 : '–'} / ${L.length}</b>`;
-      const pk = state.look.body;
-      if (pk !== pedKey) { pedKey = pk; pedSize = ''; }
+      rows.forEach((r, i) => { const { f } = stops[i], o = OPTIONS[f].find((q) => q.id === look[f]); r.classList.toggle('on', i === at); r.querySelector('b').textContent = o ? o.name : f === 'scheme' ? 'Your own' : 'Custom'; });
     }
-
-    $('.lk-prev').addEventListener('click', () => step(-1));
-    $('.lk-next').addEventListener('click', () => step(1));
-    // a quick sideways flick on the bat changes the option; a slow drag just tumbles it
-    let flick = null;
-    big.addEventListener('pointerdown', (e) => { flick = { x: e.clientX, y: e.clientY, id: e.pointerId, t: performance.now() }; });
-    big.addEventListener('pointerup', (e) => {
-      if (!flick || e.pointerId !== flick.id) return;
-      const dx = e.clientX - flick.x, dy = e.clientY - flick.y, dt = performance.now() - flick.t;
-      flick = null;
-      if (dt < 380 && Math.abs(dx) > Math.max(40, big.clientWidth * 0.12) && Math.abs(dx) > Math.abs(dy) * 1.6) step(dx < 0 ? 1 : -1);
-    });
-    big.addEventListener('pointercancel', () => { flick = null; });
-
-    $('.lk-dice').addEventListener('click', (e) => {
-      state.look = random(null);
-      preview.refresh();
-      const d = e.currentTarget; d.classList.remove('spin'); void d.offsetWidth; d.classList.add('spin');
-      update();
-    });
-    $('.lk-back').addEventListener('click', () => close(false));
-    $('.lk-done').addEventListener('click', () => close(true));
-
-    // keeps the pedestal painted to fit and the name tag on the front of the stone
-    let raf = 0;
-    function frame() {
-      raf = requestAnimationFrame(frame);
-      solid();
-      const sz = view.clientWidth + 'x' + view.clientHeight;
-      if (sz === pedSize) return;
-      pedSize = sz;
-      const p = paintPedestal(ped, state.look, ZOOM);
-      if (p) {
-        const nb = namebox.offsetHeight, top = Math.min(view.clientHeight - nb, ped.offsetTop + p.cy + p.ry * 0.55);
-        namebox.style.bottom = 'auto'; namebox.style.top = Math.max(0, top) + 'px';
-      }
+    function step(d, i = at) {
+      at = i; const { f } = stops[i], L = OPTIONS[f]; let k = L.findIndex((o) => o.id === look[f]); k = k < 0 ? (d > 0 ? 0 : L.length - 1) : (k + d + L.length) % L.length;
+      look = withOpt(look, f, L[k].id); window.EchoPrefs?.buzz('tap'); show(); update();
     }
-    raf = requestAnimationFrame(frame);
-
+    const stop = (e) => e.stopPropagation();
+    for (const ty of ['pointerdown', 'pointerup', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'click', 'wheel']) root.addEventListener(ty, stop);
+    rows.forEach((r, i) => r.addEventListener('click', (e) => { const b = e.target.closest('[data-d]'); if (b) step(+b.dataset.d, i); else { at = i; update(); } }));
+    let drag = null;
+    root.addEventListener('pointerdown', (e) => { if (!e.target.closest('.lk-side')) drag = { x: e.clientX, x0: e.clientX, y0: e.clientY, t: performance.now() }; });
+    root.addEventListener('pointermove', (e) => { if (!drag) return; M?.spin?.((e.clientX - drag.x) * 0.011); drag.x = e.clientX; });
+    root.addEventListener('pointerup', (e) => { if (!drag) return; const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0, quick = performance.now() - drag.t < 260; drag = null; if (quick && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.6) { M?.spin?.(-dx * 0.011); step(dx < 0 ? 1 : -1); } });
+    root.addEventListener('pointercancel', () => { drag = null; });
+    const onKey = (e) => {
+      e.stopPropagation(); if (e.type === 'keyup') return;
+      if (e.key === 'Escape') { e.preventDefault(); close(false); }
+      else if (e.key === 'Enter') { e.preventDefault(); close(true); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); step(e.key === 'ArrowLeft' ? -1 : 1); }
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); at = (at + (e.key === 'ArrowUp' ? -1 : 1) + stops.length) % stops.length; update(); rows[at].scrollIntoView({ block: 'nearest' }); }
+    };
+    addEventListener('keydown', onKey, true); addEventListener('keyup', onKey, true);
+    $('.lk-dice').addEventListener('click', () => { look = random(null); show(); update(); });
+    $('.lk-back').addEventListener('click', () => close(false)); $('.lk-done').addEventListener('click', () => close(true));
     function close(done) {
-      if (!ed) return;
-      ed = null;
-      cancelAnimationFrame(raf);
-      preview.dispose();
-      window.removeEventListener('keydown', onKey, true);
-      window.removeEventListener('keyup', onKey, true);
-      if (bd) bd.style.zIndex = bdZ;
-      root.remove();
-      const result = done ? save(state.look) : mine();
+      if (!ed) return; ed = null; clearTimeout(alone); preview?.dispose(); removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKey, true);
+      root.remove(); document.body.classList.remove('dressing');
+      const result = done ? save(look) : mine(); if (live()) M.look(result);
       if (typeof onClose === 'function') onClose(result, { cancelled: !done });
     }
-    ed = { close, root };
-    pickGroup(0);
-    setTimeout(() => { const d = $('.lk-done'); if (d && ed && !matchMedia('(pointer: coarse)').matches) d.focus({ preventScroll: true }); }, 50);
+    ed = { close, root }; show(); update();
     return ed;
   }
 

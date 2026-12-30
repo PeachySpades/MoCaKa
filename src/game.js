@@ -2577,6 +2577,7 @@
     return BAT_SEATS.map((_, k) => (k >= n && k < n + pick.cpus ? pick.cpuLevels[k - n] || 'normal' : null));
   };
   // a little map of the arena, drawn from its tiles
+  const lavaStyle = (def) => def.theme.style === 'lava';
   function drawArenaPreview() {
     const c = $('arena-preview'), g = c.getContext('2d');
     const arenas = window.ECHO_ARENAS;
@@ -2591,10 +2592,13 @@
     if (!def || !def.map || !def.map.length) { g.fillStyle = '#05060d'; g.fillRect(0, 0, c.width, c.height); return; }
     const w = def.map[0].length, h = def.map.length, s = Math.min(c.width / w, c.height / h);
     const x0 = (c.width - w * s) / 2, y0 = (c.height - h * s) / 2;
-    g.fillStyle = def.theme.bg; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = def.icy ? '#25364a' : def.open ? '#2b3550' : '#121a24'; g.fillRect(0, 0, c.width, c.height);
+    // painted stone: the cave's own colour, greyed, with a lit top edge
+    const mute = (rgb, k, to) => { const v = String(rgb).split(',').map(Number); return `rgb(${v.map((q, i) => Math.round((q * 0.42 + [92, 98, 112][i] * 0.58) * k + to)).join(',')})`; };
+    const rock = lavaStyle(def) ? '#3a2420' : mute(def.theme.wall, 0.62, 0), lit = lavaStyle(def) ? '#7d5140' : mute(def.theme.wall, 0.95, 18);
     // Lava Hollow's floor is lava: a hot glow under the blocks
     const lava = def.theme.style === 'lava';
-    if (lava) { g.fillStyle = 'rgba(255, 110, 30, 0.75)'; g.fillRect(x0, y0, w * s, h * s); }
+    if (lava) { g.fillStyle = '#8a4326'; g.fillRect(0, 0, c.width, c.height); }
     // Frozen Grotto's floor is ice: pale blue with a few streaks
     if (def.icy) {
       g.fillStyle = 'rgba(120, 170, 240, 0.35)'; g.fillRect(x0, y0, w * s, h * s);
@@ -2602,9 +2606,9 @@
       g.beginPath(); for (let k = 0; k < w + h; k += 6) { g.moveTo(x0 + k * s, y0); g.lineTo(x0 + (k - h * 0.6) * s, y0 + h * s); } g.stroke();
     }
     def.map.forEach((row, y) => [...row].forEach((ch, x) => {
-      if (ch === '#' || ch === 'E') { g.fillStyle = lava ? 'rgb(60, 22, 12)' : `rgba(${def.theme.wall}, 0.85)`; g.fillRect(x0 + x * s, y0 + y * s, s + 0.3, s + 0.3); }
-      if (ch === 'E' || ch === 'e') { g.fillStyle = '#e9f6ff'; g.fillRect(x0 + (x + 0.3) * s, y0 + (y + 0.3) * s, s * 0.4, s * 0.4); }
-      else if ('ABCD'.includes(ch)) { g.fillStyle = ['#8b6cff', '#ff7ad9', '#9dff6a', '#ffb347']['ABCD'.indexOf(ch)]; g.beginPath(); g.arc(x0 + (x + 0.5) * s, y0 + (y + 0.5) * s, s * 0.8, 0, Math.PI * 2); g.fill(); }
+      if (ch === '#' || ch === 'E') { g.fillStyle = rock; g.fillRect(x0 + x * s, y0 + y * s, s + 0.3, s + 0.3); if (!'#E'.includes(def.map[y - 1]?.[x] || '.')) { g.fillStyle = lit; g.fillRect(x0 + x * s, y0 + y * s, s + 0.3, s * 0.42); } }
+      if (ch === 'E' || ch === 'e') { g.fillStyle = 'rgba(240, 234, 224, 0.5)'; g.fillRect(x0 + (x + 0.3) * s, y0 + (y + 0.3) * s, s * 0.4, s * 0.4); }
+      else if ('ABCD'.includes(ch)) { g.fillStyle = '#f0eae0'; g.beginPath(); g.arc(x0 + (x + 0.5) * s, y0 + (y + 0.5) * s, s * 0.5, 0, Math.PI * 2); g.fill(); }
     }));
     if (def.open) {
       g.fillStyle = 'rgba(255, 244, 214, 0.8)';
@@ -2737,11 +2741,9 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, c.width, c.height);
     g.setTransform(d, 0, 0, d, 0, 0);
-    const r = Math.min(w / 5.4, h / 3.6);
-    const y = h * 0.55 + Math.sin(t * 2 + k) * r * 0.08;
-    const glowG = g.createRadialGradient(w / 2, y, 0, w / 2, y, r * 2.6);
-    glowG.addColorStop(0, `${look?.body || '#8b6cff'}55`); glowG.addColorStop(1, 'transparent');
-    g.fillStyle = glowG; g.fillRect(0, 0, w, h);
+    if (look && window.EchoMoka?.portrait(g, Looks().clean(look), Looks().key(Looks().clean(look)), w / 2, h * 0.52, Math.min(w * 1.12, h * 1.02))) return;
+    if (window.EchoMoka?.ready || !look) return;      // (its picture is on the way)
+    const r = Math.min(w / 5.4, h / 3.6), y = h * 0.55;
     if (look && Looks()?.draw2D) Looks().draw2D(g, look, w / 2, y, r, { face: 1, flap: t * 1.4 + k * 0.23 });
     else {   // looks.js missing: a plain bat shape
       g.fillStyle = look?.body || '#8b6cff';
@@ -2760,6 +2762,7 @@
       drawBatIn(c, look, 0.3, +c.dataset.seatBat);
     });
   }
+  addEventListener('echo-sprite', () => { document.querySelectorAll('[data-seat-bat]').forEach((c) => seatDrawn.delete(c)); paintBats(); });
   function saveMyLook(look) {
     if (!look || !Looks()) return;
     const clean = Looks().clean(look);

@@ -16,8 +16,8 @@
   // where each screen looks from: position, target, field of view, how dark the picture sits behind the words
   const SHOTS = {
     title: { p: [0.15, 2.05, 8.6], t: [0.35, 2.05, -3], f: 40, dim: 0 },
-    lobby: { p: [-1.6, 2.7, 7.2], t: [-0.8, 2.3, -8], f: 46, dim: 0.42 },
-    creator: { p: [1.05, 2.45, 7.7], t: [1.95, 2.02, 3.4], f: 34, dim: 0 },
+    lobby: { p: [-1.9, 2.5, 3.2], t: [0.2, 2.9, -12], f: 50, dim: 0.30 },
+    creator: { p: [0.9, 2.35, 8.0], t: [1.42, 2.05, 3.4], f: 34, dim: 0 },
     sheet: { p: [-0.6, 2.3, 7.9], t: [-0.2, 2.2, -4], f: 42, dim: 0.35 },
   };
   let shot = SHOTS.title, eye = v3(0, 0, 0), aim = v3(0, 0, 0), fov = 40, dim = 0.6, first = true, leaving = null, mouse = { x: 0, y: 0, tx: 0, ty: 0 };
