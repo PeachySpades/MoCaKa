@@ -50,18 +50,26 @@ export class Input {
     const c = this.canvas;
     c.addEventListener('mousedown', (e) => {
       if (!this.enabled || this.isTouch) return;
-      if (!this.locked) { c.requestPointerLock?.(); return; }
+      if (!this.locked && !this.noLock) {
+        // some embedded pages refuse mouse capture: fall back to dragging to look
+        try { const r = c.requestPointerLock(); r?.catch?.(() => { this.noLock = true; }); } catch { this.noLock = true; }
+        return;
+      }
+      if (this.noLock && e.button === 0) { this.drag = { t: performance.now(), d: 0 }; return; }
       if (e.button === 0) this._squeakStart();
       if (e.button === 2) this.push('bite');
       if (e.button === 1) this.freeLookMouse = true;
     });
     addEventListener('mouseup', (e) => {
+      if (this.drag && e.button === 0) { if (this.drag.d < 6) this.push(performance.now() - this.drag.t > 380 ? 'call' : 'chirp'); this.drag = null; }
       if (e.button === 0) this._squeakEnd();
       if (e.button === 1) this.freeLookMouse = false;
     });
     c.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('pointerlockerror', () => { this.noLock = true; });
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === c; });
     addEventListener('mousemove', (e) => {
+      if (this.drag) { this.drag.d += Math.abs(e.movementX) + Math.abs(e.movementY); this.look.dx += e.movementX * 1.6; this.look.dy += e.movementY * 1.6; }
       if (!this.locked) return;
       this.look.dx += e.movementX; this.look.dy += e.movementY;
     });
