@@ -70,3 +70,4 @@ body:has(.panel:not([hidden])) #hud, body:has(.panel:not([hidden])) #touch, body
 
 /* short screens: the pause rows sit two abreast so nothing has to scroll */
 @media (max-height: 430px) { #pause .card { width: min(46rem, 100%); grid-template-columns: 1fr 1fr; column-gap: 34px; } #pause h2, #pause .btns { grid-column: 1 / -1; } #pause h2 { font-size: 1.5rem; margin-bottom: 4px; } #pause .row { grid-template-columns: 7.2rem minmax(0, 1fr) auto; min-height: 40px; gap: 8px; } }
+@media (max-height: 480px) and (pointer: coarse) { #hint { left: calc(50% - 90px); max-width: calc(100vw - 420px); } }

@@ -103,6 +103,27 @@ The repo deploys as one Cloudflare Worker: it serves the game and gives each roo
 
 Online needs the game served from a real web address (for example Netlify or GitHub Pages); it does not work from a local file. To try it on one computer, open two tabs with `?net=local`, which connects tabs through the browser instead of the network.
 
+## Redesign and combat pass
+
+One look for menus, HUD and play: Marcellus and Alegreya Sans, warm ink, thin lines, custom icons (`src/icons.js`), no neon cards.
+
+| File | What it does |
+| --- | --- |
+| `src/menu3d.js`, `assets/menu/` | the real-time cave behind the menus, with the player's bat in it |
+| `src/shell.js`, `src/prefs.js`, `src/hud.js` | menu screens, shared settings, shared HUD drawing |
+| `src/moka3d.js`, `assets/moka/` | the rigged bat, its clips, hats and face items, for every mode |
+| `src/foes3d.js`, `assets/creatures/` | spider, owl, crawler and ghost moth in Explore, Cave Run and Co-op |
+| `src/feel.js`, `src/hollow/fx.js`, `assets/fx/` | combat acting, hit-stop, camera pushes, sound-wave effects |
+
+`EchoFeel` reads the state each screen already has, so online guests see the same acting and effects without any change to the network messages. Settings has "Camera shake" and "Vibration" switches.
+
+### Gameplay changes made for the combat pass
+
+- Battle: a bite now closes in 0.24 s (it was 0.35 s) and the slow motion after it is shorter (0.34 instead of 0.45).
+- Every mode: contacts hold the picture still for a few hundredths of a second.
+- The Hollow: the Hush winds up for 0.34 s before it lunges, so it can be dodged. Biting it drives it off for about 12 s. The bite has a small lunge and a 0.42 s cooldown.
+- Everything else (scores, power-ups, stuns, parries, echoes never stunning cave monsters) is unchanged.
+
 ## Painted look for Battle, Explore, Cave Run and Co-op
 
 - `src/painted.js`: palettes, light texture, painted rock/floor materials and the brush pass. `src/view3d.js` uses it; if the kit can't load, the plain blocks are drawn.
