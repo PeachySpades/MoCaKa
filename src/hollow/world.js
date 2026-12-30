@@ -27,6 +27,7 @@ export class World {
     this.gate(mk('moon_gate'));
     this.monument(mk('monument'));
     this.moonlight();
+    this.skylight();
     this.dust();
     this.halos();
     echo.listeners.push((ping) => { ping.time = ping.t0; });
@@ -205,7 +206,7 @@ export class World {
         void main(){
           if (uCutOn > 0.5 && dot(vW, uCut.xyz) < uCut.w) discard;
           vec3 V = normalize(cameraPosition - vW);
-          float body = pow(abs(dot(normalize(vN), V)), 1.6);
+          float body = pow(abs(dot(normalize(vN), V)), 3.2) * 0.62;
           float rays = 0.45 + 0.55 * smoothstep(-0.2, 0.7, sin(vUv.x * 31.0 + sin(uTime * 0.11 + vUv.x * 9.0) * 1.5) * sin(vUv.x * 13.0 - uTime * 0.07));
           float len = smoothstep(0.0, 0.30, vUv.y) * (0.55 + 0.45 * vUv.y) * smoothstep(1.0, 0.72, vUv.y);
           float near = smoothstep(1.5, 7.0, distance(cameraPosition, vW));
@@ -219,8 +220,9 @@ export class World {
       const m = new THREE.Mesh(g, mat); m.position.copy(t).add(b).multiplyScalar(0.5);
       m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), t.clone().sub(b).normalize()); m.renderOrder = 4; this.scene.add(m);
     };
-    shaft([90, 24, -26], [97, -16, -14], 2.2, 7.5, [0.10, 0.27, 0.31]);
-    shaft([98, 23, -24], [106, -15, -14], 1.0, 3.6, [0.09, 0.22, 0.27]);
+    shaft([82, 40, -23], [100, -15, -5], 3.4, 11.0, [0.24, 0.20, 0.13]);      // the skylight: the hall's one big light
+    shaft([86, 40, -21], [103, -14, -8], 1.2, 4.0, [0.26, 0.21, 0.13]);
+    shaft([94, 38, -19], [90, -15, -24], 3.0, 8.0, [0.06, 0.12, 0.15]);
     shaft([78, 23, 10], [73, -15, 2], 1.6, 6.0, [0.13, 0.19, 0.31]);
     shaft([112, 20, 12], [122, -10, 12], 1.6, 6.5, [0.30, 0.18, 0.09]);
     shaft([64, -6, 58], [58, -31, 66], 1.4, 6.5, [0.15, 0.24, 0.12]);
@@ -339,6 +341,28 @@ export class World {
     this.glows.push({ pos: new THREE.Vector3(79, -12, 8), radius: 9, color: new THREE.Color(0.4, 0.55, 0.85), base: 0.9, amp: 0.05, phase: 0, pulse: 0, react: 0 });
   }
 
+  // the open well above the falls: a pale painted sky behind a rim of roots
+  skylight() {
+    const sky = new THREE.Mesh(new THREE.CircleGeometry(16, 48), new THREE.ShaderMaterial({ uniforms: { uTime: echoUniforms.uTime },
+      vertexShader: 'varying vec2 vP; void main(){ vP=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader: /* glsl */`
+        varying vec2 vP; uniform float uTime;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+        void main(){
+          float r = length(vP), a = atan(vP.y, vP.x);
+          float cl = n(vP * 0.35 + uTime * 0.02) * 0.6 + n(vP * 0.9) * 0.4;
+          vec3 c = mix(vec3(1.9, 1.55, 1.05), vec3(0.62, 0.86, 0.90), smoothstep(1.0, 11.0, r + (cl - 0.5) * 7.0));
+          // leaves and boughs lean in from the edge, darker the nearer they are
+          float b1 = 9.2 - n(vec2(a * 5.0, 1.0)) * 3.4 - n(vec2(a * 17.0, 4.0)) * 1.4 - n(vP * 1.8) * 1.6;
+          float b2 = 11.0 - n(vec2(a * 4.0, 9.0)) * 3.0 - n(vec2(a * 21.0, 7.0)) * 1.2 - n(vP * 2.6 + 9.0) * 1.8;
+          c = mix(c, vec3(0.20, 0.34, 0.22), smoothstep(b1, b1 + 0.25, r));
+          c = mix(c, vec3(0.05, 0.10, 0.08), smoothstep(b2, b2 + 0.2, r));
+          gl_FragColor = vec4(c, 1.0);
+        }` }));
+    sky.position.set(90, 43, -18); sky.rotation.x = Math.PI / 2; this.scene.add(sky);
+  }
+
   // drifting motes that catch light
   dust() {
     const n = 700, p = new Float32Array(n * 3), r = new Float32Array(n);
@@ -358,7 +382,7 @@ export class World {
           vL = clamp(dot(glowLight(q, normalize(uCam - q)), vec3(0.4)) + e.x*0.5 + e.y, 0.0, 1.0);
           vec4 mv = viewMatrix * vec4(q,1.0);
           gl_Position = projectionMatrix * mv;
-          gl_PointSize = (1.5 + 2.5*aR) * 20.0 / max(1.0, -mv.z);
+          gl_PointSize = min(7.0, (1.0 + 1.6*aR) * 14.0 / max(1.0, -mv.z)); vL *= smoothstep(1.2, 3.5, -mv.z) * 0.6;
         }`,
       fragmentShader: 'varying float vL; void main(){ float d=length(gl_PointCoord-0.5); gl_FragColor=vec4(vec3(0.6,0.85,0.95)*vL*smoothstep(0.5,0.1,d), 1.0); }' }));
     this.dustM.frustumCulled = false;
@@ -403,6 +427,10 @@ export class World {
     // veil and gate block the way
     if (this.veilOn) this.block(bat, this.veilPos, 1.1, 4.2, 'y');
     if (!this.gateOpen || this.gateT < 0.6) this.block(bat, this.gatePos, 1.3, 4.5, 'x');
+    if (bat.pos.y > 37 && Math.hypot(bat.pos.x - 90, bat.pos.z + 18) < 16) {
+      bat.pos.y = 37; if (bat.vel.y > 0) bat.vel.y *= -0.2;
+      if (!(this.skyT > time)) { this.skyT = time + 8; this.onSky?.(); }
+    }
     // gate opening
     if (this.gateOpen && this.gateT < 1) {
       this.gateT = Math.min(1, this.gateT + dt / 4);
@@ -436,7 +464,7 @@ export class World {
     }
     this.glows.forEach((g, i) => {
       g.pulse = Math.max(0, g.pulse - dt * 0.9);
-      const k = 0.20 * (g.base + g.pulse * 0.9);
+      const k = 0.085 * (g.base + g.pulse * 0.9);
       this.haloC.setXYZ(i, g.color.r * k, g.color.g * k, g.color.b * k);
     });
     this.haloC.needsUpdate = true; this.halo.material.uniforms.uH.value = this.viewH || 800;

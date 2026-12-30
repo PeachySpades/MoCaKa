@@ -80,10 +80,12 @@ npx serve .
 - `src/music.js` is the synthesized jazz band: four 32-bar tunes, one per mode.
 - `src/style.css` styles the menus and overlays.
 
-### The Hollow (3D exploration, first pass)
+### The Hollow (3D exploration)
 
 `hollow.html` is a separate, fully 3D cavern: one flight model seen from the side, third person or first person (`V`, or `1` `2` `3`), revealed by echolocation. Wake the three singing stones to open the Moon Gate.
 
+- It opens from the main menu as a full-screen page on top of the others (`src/hollow-door.js`).
+- The painted look: `paint.js` turns each frame into brushwork; light is baked in Blender with Cycles (lamps are listed in `LIGHTS` in `art/tools/hollow_layout.py`) into the cave's vertices and `cave_light.bin`, a coarse volume that lights props, haze and water. `CHISEL`, `ARCHES` and `SKYLIGHT` in the same file shape the rock; `painted_props.py` holds the plants and ruins.
 - `src/hollow/` is the game: `flight.js` (shared flight), `cameras.js` (three perspectives), `echo.js` (sound waves and the reveal shader), `cave.js` (rock), `world.js` (props, water, puzzle, secrets), `creatures.js` (the Hush, moths), `moka.js` (animation layers), `audio.js` (spatial sound), `sdf.js` (collision).
 - `art/blender/*.blend` are the editable sources: the cave, Moka (rig and 19 actions), the prop library, the Hush.
 - `assets/hollow/` holds what the game loads, exported from those files.

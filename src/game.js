@@ -2458,7 +2458,9 @@
   $('run-button').addEventListener('click', () => enterGame('run'));
   $('end-button').addEventListener('click', primaryAction);
   // Multiplayer: the title card opens the lobby; its tabs pick Battle or Co-op Run
-  $('battle-button').addEventListener('click', () => { unlockAudio(); openLobby(); });
+  const lobbyFor = (game) => () => { unlockAudio(); openLobby(); document.querySelector(`[data-game="${game}"]`).click(); };
+  $('battle-button').addEventListener('click', lobbyFor('battle'));
+  $('coop-button').addEventListener('click', lobbyFor('coop'));
   // The lobby: one screen for CPU matches and online rooms (net.js drives the room part).
   // Seats fill in order: the people in the room (just you when offline), then CPU bats.
   // Battle takes up to 8 bats (seats 5-8 are the "Big Brawl" row); Co-op Run up to 4.
@@ -2991,6 +2993,7 @@
   const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)');
   let last = performance.now();
   function frame(now) {
+    if (document.body.classList.contains('in-hollow')) { music.set(false); last = now; requestAnimationFrame(frame); return; }   // The Hollow is on top
     // phones (iOS especially) can report the old size right after rotating, which
     // stretches the picture; re-check every frame and resize as soon as it changes
     if (canvas.clientWidth !== W || canvas.clientHeight !== H || Math.min(window.devicePixelRatio || 1, 2) !== DPR) resize();

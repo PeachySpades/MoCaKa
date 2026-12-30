@@ -7,9 +7,9 @@ dress(api)                        places them; api carries build_props' placemen
 import random
 from sculpt import *  # noqa
 
-RED, REDD, CREAM, SPOT = (.62, .075, .045), (.30, .025, .05), (.78, .60, .40), (.98, .86, .66)
+RED, REDD, CREAM, SPOT = (.44, .095, .060), (.20, .030, .045), (.78, .60, .40), (.98, .86, .66)
 GOLD, GOLDD = (.86, .42, .10), (.46, .15, .06)
-LEAF = [((.015, .10, .10), (.07, .34, .22), (.36, .58, .20)), ((.02, .06, .20), (.05, .24, .46), (.22, .56, .72)), ((.05, .09, .05), (.20, .34, .09), (.58, .62, .18))]
+LEAF = [((.018, .060, .050), (.055, .165, .085), (.26, .36, .11)), ((.014, .050, .062), (.040, .135, .130), (.17, .32, .24)), ((.055, .060, .025), (.21, .20, .055), (.56, .42, .13))]
 AMBER = (1.0, .56, .20)
 
 def leaf(P, p, d, up, L, W, c0, c1, glow=0.0, curl=.25):
@@ -52,7 +52,7 @@ def toadstool(P, base, H, R, bend, sd, reds=(RED, REDD), n=26):
 
 def foliage(P, c, r, flat, n, pal, rr, L=.34):
     """a cloud of leaves, dark inside, light on the crown: reads as one brush dab"""
-    P.blob(c, (r[0] * .62, r[1] * .62, r[2] * .26), mix(pal[0], pal[1], .25), 0, nu=9, nv=6, rough=.3, seed=rr.random() * 9)
+    P.blob(c, (r[0] * .50, r[1] * .50, r[2] * .14), pal[0], 0, nu=9, nv=6, rough=.3, seed=rr.random() * 9)
     for i in range(n):
         z = 1 - 2 * (i + .5) / n; a = i * 2.39996; q = math.sqrt(1 - z * z); o = Vector((math.cos(a) * q, math.sin(a) * q, z))
         p = Vector(c) + Vector((o.x * r[0], o.y * r[1], o.z * r[2])) * rr.uniform(.82, 1.06)
@@ -69,7 +69,7 @@ def tree(name, lib, mat, sd, pal, H=4.6):
     for k in range(7):
         a = k * 2.39996 + sd; s = trunk[5 + k % 5]; o = Vector((math.cos(a), math.sin(a), 0)); R = rr.uniform(1.0, 2.1) * (1 if k < 6 else .2); e = s + o * R + Vector((0, 0, rr.uniform(.3, 1.3)))
         P.tube([s, s.lerp(e, .5) + Vector((0, 0, -.15)), e], [.15, .10, .04], bark, ring=5, rough=.3, seed=k)
-        w = rr.uniform(.85, 1.25); foliage(P, e + Vector((0, 0, .15)), (w * 1.25, w * 1.1, w * .50), 0, 150, pal, rr, .36)
+        w = rr.uniform(.85, 1.25); foliage(P, e + Vector((0, 0, .15)), (w * 1.25, w * 1.1, w * .50), 0, 250, pal, rr, .27)
     P.build(lib, mat)
 
 def build(lib, STONE, LIVING, sand):
@@ -81,7 +81,7 @@ def build(lib, STONE, LIVING, sand):
     tree("tree_blue", lib, LIVING, 3, LEAF[1]); tree("tree_green", lib, LIVING, 8, LEAF[0], 5.4)
     for nm, pal, sd in (("bush_green", LEAF[0], 2), ("bush_blue", LEAF[1], 5), ("bush_gold", LEAF[2], 9)):
         P = Part(nm); rr = random.Random(sd)
-        for k in range(4): a = k * 2.4 + sd; d = 0 if k == 0 else rr.uniform(.45, .75); w = rr.uniform(.45, .7); foliage(P, (math.cos(a) * d, math.sin(a) * d, w * .55), (w, w, w * .75), 0, 105, pal, rr, .27)
+        for k in range(4): a = k * 2.4 + sd; d = 0 if k == 0 else rr.uniform(.45, .75); w = rr.uniform(.45, .7); foliage(P, (math.cos(a) * d, math.sin(a) * d, w * .55), (w, w, w * .75), 0, 150, pal, rr, .21)
         P.build(lib, LIVING)
     P = Part("leaf_curtain"); rr = random.Random(12)                 # hangs from arches, ledges and ceilings (-Z)
     for i in range(13):
@@ -166,8 +166,8 @@ def dress_big(scatter, glow, solid, rnd):
     trunk = lambda p, n, s, nm: solid(p, p + Vector((0, 0, 3.2 * s)), .45 * s)
     scatter("fungal_garden", ["toadstool_red", "toadstool_gold", "toadstool_red"], 13, "floor", (.75, 1.7), 3.0, .12, .06, big)
     scatter("fungal_garden", ["tree_blue", "tree_green", "tree_blue"], 8, "floor", (.8, 1.35), 4.2, .05, .05, trunk)
-    scatter("great_hollow", ["tree_blue", "tree_green"], 11, "floor", (.9, 1.6), 5.0, .05, .05, trunk)
-    scatter("great_hollow", ["toadstool_red", "toadstool_gold"], 9, "floor", (.6, 1.25), 5.0, .12, .06, big)
+    scatter("great_hollow", ["tree_blue", "tree_green", "tree_green"], 8, "floor", (.8, 1.45), 6.0, .05, .05, trunk, keep=lambda p: abs(p.y + 2) > 7)
+    scatter("great_hollow", ["toadstool_red", "toadstool_gold"], 6, "floor", (.6, 1.1), 5.0, .12, .06, big)
 
 def dress(put, ray, down, scatter, glow, solid, on, rnd, markers):
     warm = (1.0, .52, .20)

@@ -121,6 +121,21 @@ for name, pts in L.TUNNELS.items():
              + N_DRAPE[sl] * np.minimum(0.4, rr * 0.12) + N_FINE[sl] * 0.6)
         smin_into(sl, d.astype(np.float32), 1.6)
 
+log("skylight and arches")
+def sweep(pts, solid, k):
+    for a, b in zip(pts[:-1], pts[1:]):
+        pa = np.array(a[:3], float); pb = np.array(b[:3], float); ra, rb = a[3], b[3]
+        m = max(ra, rb) + 4
+        sl = region(np.minimum(pa, pb) - m, np.maximum(pa, pb) + m)
+        X, Y, Z = coords(sl); ba = pb - pa
+        t = np.clip(((X - pa[0]) * ba[0] + (Y - pa[1]) * ba[1] + (Z - pa[2]) * ba[2]) / ba.dot(ba), 0, 1)
+        d = np.sqrt((X - pa[0] - t * ba[0]) ** 2 + (Y - pa[1] - t * ba[1]) ** 2 + (Z - pa[2] - t * ba[2]) ** 2) - (ra + (rb - ra) * t)
+        d = (d + N_LARGE[sl] * 0.8 + N_FINE[sl] * 0.4).astype(np.float32)
+        (smax_neg_into if solid else smin_into)(sl, d, k)
+sweep(L.SKYLIGHT, False, 2.0)
+for pts in L.ARCHES.values():
+    sweep(pts, True, 3.0)
+
 log("solids")
 for name, (c, h, rnd) in L.SOLID_BOXES.items():
     c = np.array(c); h = np.array(h)
@@ -142,6 +157,53 @@ for (cx, cy), z0, z1, rr in COLUMNS:
     waist = rr * (0.55 + 0.9 * (2 * zt - 1) ** 2)
     d = np.sqrt((X - cx) ** 2 + (Y - cy) ** 2) - waist + N_LARGE[sl] * 0.5 + N_FINE[sl] * 0.4
     smax_neg_into(sl, d.astype(np.float32), 2.5)
+
+# ---- chisel: turn noise into designed planes -------------------------------
+# 1. strata: the rock steps in and out in slabs, flat on top and undercut below
+# 2. facets: every block of a loose cell pattern tilts its own way
+log("chisel")
+near_i = np.nonzero(np.abs(air) < 5.0)
+P = np.stack([bmin[a] + near_i[a] * STEP for a in range(3)], 1).astype(np.float32)
+strength = np.full(len(P), 0.24, np.float32)
+for c, r, s_ in L.CHISEL:
+    q = np.sqrt((((P - np.array(c, np.float32)) / np.array(r, np.float32)) ** 2).sum(1))
+    strength = np.maximum(strength, s_ * np.clip((1.12 - q) / 0.25, 0, 1))
+# the roost keeps a smooth ceiling: Moka hangs there when the game opens
+strength *= np.clip((np.linalg.norm(P - np.array(L.MARKERS['spawn'], np.float32), axis=1) - 2.5) / 3.0, 0, 1)
+from scipy.spatial import cKDTree
+def cells(period, squash, seed):
+    r3 = np.random.default_rng(seed)
+    ax = [np.arange(bmin[a] - period, bmax[a] + period, period * (squash if a == 2 else 1)) for a in range(3)]
+    G = np.stack(np.meshgrid(*ax, indexing='ij'), -1).reshape(-1, 3)
+    G = G + r3.uniform(-.48, .48, G.shape) * np.array([period, period, period * squash])
+    D = r3.standard_normal(G.shape); D[:, 2] *= 0.45; D /= np.linalg.norm(D, axis=1, keepdims=True)
+    scale = np.array([1, 1, 1 / squash])
+    _, i = cKDTree(G * scale).query(P * scale, workers=-1)
+    tilt = ((P - G[i]) * D[i]).sum(1) / period
+    return (np.clip(tilt, -.6, .6) * 1.0 + r3.uniform(-.5, .5, len(G))[i]).astype(np.float32)
+wz = P[:, 2] + N_LARGE[near_i] * 1.6 + 0.05 * P[:, 0]
+H = 3.4
+u = wz / H; lay = np.floor(u); fr = u - lay
+bold = 0.45 + 0.55 * np.abs(np.sin(lay * 12.9898 + 1.3) * 1.0)           # no two slabs alike
+def sstep(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+slab = (sstep(0.10, 0.62, fr) - 0.55) * bold
+patch = sstep(-0.35, 0.45, N_LARGE[near_i])                               # calm stretches between the ledges
+BOLD = np.zeros(shape, np.float32); BOLD[near_i] = np.clip(strength * 1.4 - 0.34, 0, 1)      # tight tunnels keep their full width
+disp = strength * (2.1 * slab * (0.35 + 0.65 * patch) + 1.7 * cells(6.5, 0.8, 41) + 0.6 * cells(2.8, 0.7, 42))
+air[near_i] += disp.astype(np.float32)
+del P, near_i, wz, u, lay, fr, slab, patch, disp, strength
+# whatever the chisel did, the ways through stay open
+for name, pts in L.TUNNELS.items():
+    if True:
+        for a, b in zip(pts[:-1], pts[1:]):
+            pa = np.array(a[:3], float); pb = np.array(b[:3], float); k = 0.72
+            m = max(a[3], b[3]) + 2
+            sl = region(np.minimum(pa, pb) - m, np.maximum(pa, pb) + m)
+            X, Y, Z = coords(sl); ba = pb - pa
+            t = np.clip(((X - pa[0]) * ba[0] + (Y - pa[1]) * ba[1] + (Z - pa[2]) * ba[2]) / ba.dot(ba), 0, 1)
+            d = np.sqrt((X - pa[0] - t * ba[0]) ** 2 + (Y - pa[1] - t * ba[1]) ** 2 + (Z - pa[2] - t * ba[2]) ** 2) - np.maximum(k * (a[3] + (b[3] - a[3]) * t), np.minimum(a[3] + (b[3] - a[3]) * t, 1.7))
+            smin_into(sl, d.astype(np.float32), 0.8)
 
 # Stalactites and stalagmites big enough to matter for flight, grown from the
 # real ceiling/floor of each cavern (found by marching the field vertically).
@@ -206,13 +268,19 @@ BX = (gx - bmin[0]) / STEP
 BY = (-gz - bmin[1]) / STEP
 BZ = (gy - bmin[2]) / STEP
 IZ, IY, IX = np.meshgrid(np.arange(gshape[2]), np.arange(gshape[1]), np.arange(gshape[0]), indexing='ij')
-vals = ndimage.map_coordinates(rock, np.stack([BX[IX].ravel(), BY[IZ].ravel(), BZ[IY].ravel()]), order=1, mode='nearest')
+# the 1 m grid can't hold every sharp ledge, so it leans towards solid: better to stop a
+# hand's width early than to let a camera into the rock
+safe = rock + 0.65 * BOLD * (ndimage.maximum_filter(rock, size=3) - rock)
+vals = ndimage.map_coordinates(safe, np.stack([BX[IX].ravel(), BY[IZ].ravel(), BZ[IY].ravel()]), order=1, mode='nearest')
 del IZ, IY, IX
 q = np.clip(np.round(vals * 16), -127, 127).astype(np.int8)
 q.tofile(os.path.join(ASSET_DIR, "cave_sdf.bin"))
 log("collision grid", gshape, q.nbytes, "bytes")
 sdf_header = {"origin": gmin.tolist(), "cell": CELL, "size": list(gshape), "scale": 1 / 16,
               "order": "x fastest, then y, then z (game axes, Y up)"}
+
+if os.environ.get("SDF_ONLY"):
+    log("collision grid only"); sys.exit(0)
 
 # ----------------------------------------------------------------------------
 from skimage import measure
@@ -304,7 +372,7 @@ me.materials.append(mat)
 
 sc.render.engine = 'CYCLES'
 sc.cycles.device = 'CPU'
-sc.cycles.samples = 32
+sc.cycles.samples = 16
 sc.world = bpy.data.worlds.new("W"); sc.world.use_nodes = True
 sc.world.light_settings.distance = 9.0
 log("baking AO on", nv, "verts ...")
@@ -321,6 +389,57 @@ except Exception as e:
 ao = np.clip(ao, 0, 1) ** 0.8
 rgba = np.stack([ao, sediment, wet, region_id], 1).astype(np.float32)
 col.data.foreach_set("color", rgba.ravel())
+
+# ---- the painting's light: real lamps and bounce light, baked with Cycles ----
+log("light bake")
+pr0 = mat.node_tree.nodes.get("Principled BSDF")
+pr0.inputs["Base Color"].default_value = (0.42, 0.33, 0.27, 1); pr0.inputs["Roughness"].default_value = 1.0
+lcol = bpy.data.collections.new("PaintersLights"); sc.collection.children.link(lcol)
+for i, (kind, pos, aim, rgb, watts, size) in enumerate(L.LIGHTS):
+    ld = bpy.data.lights.new(f"light_{i:02d}", kind); ld.color = rgb; ld.energy = watts
+    if kind == 'SPOT':
+        ld.spot_size = size; ld.spot_blend = 0.35; ld.shadow_soft_size = 0.7
+    elif kind == 'AREA':
+        ld.shape = 'DISK'; ld.size = size
+    else:
+        ld.shadow_soft_size = size
+    lo = bpy.data.objects.new(ld.name, ld); lo.location = pos
+    if aim:
+        lo.rotation_euler = (Vector(aim) - Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
+    lcol.objects.link(lo)
+lit = me.color_attributes.new("Lit", 'FLOAT_COLOR', 'POINT')
+me.color_attributes.active_color = lit
+sc.cycles.samples = int(os.environ.get('LIGHT_SAMPLES', 14)); sc.cycles.max_bounces = 2; sc.cycles.diffuse_bounces = 2
+sc.render.bake.use_pass_direct = True; sc.render.bake.use_pass_indirect = True; sc.render.bake.use_pass_color = False
+bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, target='VERTEX_COLORS')
+buf = np.zeros(nv * 4, np.float32); lit.data.foreach_get("color", buf)
+LIGHT = np.clip(np.nan_to_num(buf.reshape(-1, 4)[:, :3]), 0, 8)
+# one gentle blur over the mesh takes out sampling speckle but keeps the shapes
+ed = np.zeros(len(me.edges) * 2, np.int32); me.edges.foreach_get("vertices", ed); ed = ed.reshape(-1, 2)
+for _ in range(3):
+    acc = LIGHT.copy(); cnt = np.ones(nv)
+    for a_, b_ in ((0, 1), (1, 0)):
+        for k_ in range(3):
+            acc[:, k_] += np.bincount(ed[:, a_], LIGHT[ed[:, b_], k_], nv)
+        cnt += np.bincount(ed[:, a_], minlength=nv)
+    LIGHT = 0.5 * LIGHT + 0.5 * acc / cnt[:, None]
+log("light percentiles", np.percentile(LIGHT.max(1), [5, 25, 50, 75, 95, 99.5]).round(3))
+lit.data.foreach_set("color", np.concatenate([LIGHT, np.ones((nv, 1))], 1).astype(np.float32).ravel())
+at = me.attributes.new("_LIGHT", 'FLOAT_VECTOR', 'POINT')
+at.data.foreach_set("vector", LIGHT.astype(np.float32).ravel())
+me.color_attributes.active_color = me.color_attributes["Col"]; col = me.color_attributes["Col"]
+# the same light as a 2 m volume (game axes) for props, Moka, water and haze
+VC = 2.0
+vs = tuple(int(math.ceil((gmax[i] - gmin[i]) / VC)) + 1 for i in range(3))
+gzv, gyv, gxv = np.meshgrid(*[gmin[a] + np.arange(vs[a]) * VC for a in (2, 1, 0)], indexing='ij')
+Q = np.stack([gxv.ravel(), -gzv.ravel(), gyv.ravel()], 1)
+dd, ii = cKDTree(V).query(Q, k=12, workers=-1)
+wgt = 1 / (dd + 0.8) ** 2; wgt /= wgt.sum(1, keepdims=True)
+vol = (LIGHT[ii] * wgt[..., None]).sum(1)
+vol = np.stack([ndimage.gaussian_filter(vol[:, k_].reshape(vs[2], vs[1], vs[0]), 0.7) for k_ in range(3)], -1)
+enc = np.clip(np.sqrt(vol / 4.0) * 255, 0, 255).astype(np.uint8)
+np.concatenate([enc, np.full(enc.shape[:3] + (1,), 255, np.uint8)], -1).tofile(os.path.join(ASSET_DIR, "cave_light.bin"))
+log("light volume", vs)
 
 # Preview material for Blender (the game replaces it with the echo shader)
 nt = mat.node_tree
@@ -383,10 +502,11 @@ bpy.ops.object.select_all(action='DESELECT')
 for ob in cave_col.objects:
     ob.select_set(True)
 export_glb(os.path.join(ASSET_DIR, "cave.glb"), selected=True, animations=False,
-           extra=dict(export_materials='NONE', export_vertex_color='ACTIVE'))
+           extra=dict(export_materials='NONE', export_vertex_color='ACTIVE', export_attributes=True))
 
 layout = {
     "sdf": sdf_header,
+    "light": {"origin": gmin.tolist(), "cell": VC, "size": list(vs)},
     "markers": {k: to_game(v) for k, v in L.MARKERS.items()},
     "starseeds": [to_game(v) for v in L.STARSEEDS],
     "discoveries": [{"name": n_, "pos": to_game(p), "radius": r, "text": t} for n_, p, r, t in L.DISCOVERIES],

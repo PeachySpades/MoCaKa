@@ -66,24 +66,29 @@
       <div class="sonar-bat" aria-hidden="true"><svg class="waves"><use href="#i-waves"/></svg><svg class="mascot"><use href="#i-bat"/></svg></div>
       <h1 class="logo">Echo <span>Caves!</span></h1>
     </header>
-    <div class="mode-grid">
+    <div class="mode-grid home">
+      <button id="hollow-button" type="button" class="mode feature" style="--c: #ffd28a">
+        <img class="art" src="assets/hollow/card.jpg" alt="" aria-hidden="true">
+        <b>The Hollow</b><small>3D adventure: side, third or first person</small>
+        <span class="go"><svg><use href="#i-arrow"/></svg></span>
+      </button>
       <button id="play-button" type="button" class="mode" style="--c: var(--echo)">
         <canvas class="art" data-art="explore" aria-hidden="true"></canvas>
-        <svg class="icon"><use href="#i-echo"/></svg><b>Explore</b><small id="best-cave">Explore one cave</small>
-        <span class="go"><svg><use href="#i-arrow"/></svg></span>
+        <b>Explore</b><small id="best-cave">Explore one cave</small>
       </button>
       <button id="run-button" type="button" class="mode" style="--c: var(--ca)">
         <canvas class="art" data-art="run" aria-hidden="true"></canvas>
-        <svg class="icon"><use href="#i-run"/></svg><b>Cave Run</b><small id="best-run">Endless side-scroller</small>
-        <span class="go"><svg><use href="#i-arrow"/></svg></span>
+        <b>Cave Run</b><small id="best-run">Endless side-scroller</small>
       </button>
       <button id="battle-button" type="button" class="mode" style="--c: var(--ka)">
         <canvas class="art" data-art="multi" aria-hidden="true"></canvas>
-        <span class="icon-gap" aria-hidden="true"></span><b>Multiplayer</b><small>Play with friends!</small>
-        <span class="go"><svg><use href="#i-arrow"/></svg></span>
+        <b>Battle</b><small>CPU bats or friends online</small>
+      </button>
+      <button id="coop-button" type="button" class="mode" style="--c: var(--yellow)">
+        <canvas class="art" data-art="coop" aria-hidden="true"></canvas>
+        <b>Co-op Run</b><small>Fly together as a team</small>
       </button>
     </div>
-    <a class="hollow-link" href="hollow.html"><b>The Hollow</b> <span>New 3D exploration, first look</span></a>
     <div class="seg" role="group" aria-label="View">
       <span>View</span>
       <button type="button" class="chip" data-view="3d">3D</button>
@@ -268,5 +273,6 @@
 <script src="src/net.js"></script>
 <script src="src/backdrop.js"></script>
 <script src="src/cardart.js"></script>
+<script src="src/hollow-door.js"></script>
 </body>
 </html>

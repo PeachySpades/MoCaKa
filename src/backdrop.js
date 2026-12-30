@@ -608,7 +608,7 @@
 
   function frame(now) {
     requestAnimationFrame(frame);
-    const visible = menuOpen() && !portrait.matches;
+    const visible = menuOpen() && !portrait.matches && !document.body.classList.contains("in-hollow");
     if (visible !== on) { on = visible; canvas.hidden = !on; }
     if (!on || document.hidden) return;
     if (now - last < 33) return;            // about 30 frames a second is plenty

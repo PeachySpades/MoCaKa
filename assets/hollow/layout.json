@@ -14,6 +14,19 @@
   "scale": 0.0625,
   "order": "x fastest, then y, then z (game axes, Y up)"
  },
+ "light": {
+  "origin": [
+   -12.0,
+   -42.0,
+   -54.0
+  ],
+  "cell": 2.0,
+  "size": [
+   98,
+   68,
+   72
+  ]
+ },
  "markers": {
   "spawn": [
    0.0,

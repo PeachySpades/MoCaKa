@@ -63,7 +63,7 @@ document.body.classList.toggle('coarse', isTouch);
 // ---------------------------------------------------------------------------
 async function load() {
   const loader = new GLTFLoader();
-  const files = ['layout.json', 'scatter.json', 'cave_sdf.bin', 'cave.glb', 'moka.glb', 'props.glb', 'creatures.glb'];
+  const files = ['layout.json', 'scatter.json', 'cave_sdf.bin', 'cave_light.bin', 'cave.glb', 'moka.glb', 'props.glb', 'creatures.glb'];
   let done = 0;
   const tick = (name) => { done++; ui.loading(done / files.length, name); };
   const get = async (f, kind) => {
@@ -76,9 +76,9 @@ async function load() {
     (e) => { tick(f); optional ? res(null) : rej(e); }));
   const layout = await get('layout.json', 'json');
   const scatter = await get('scatter.json', 'json').catch(() => { tick('scatter.json'); return null; });
-  const [sdfBuf, cave, moka, props, creatures] = await Promise.all([
+  const [litBuf, sdfBuf, cave, moka, props, creatures] = await Promise.all([get('cave_light.bin'),
     get('cave_sdf.bin'), gltf('cave.glb'), gltf('moka.glb', true), gltf('props.glb', true), gltf('creatures.glb', true)]);
-  return { layout, scatter, sdfBuf, cave, moka, props, creatures };
+  return { layout, scatter, litBuf, sdfBuf, cave, moka, props, creatures };
 }
 
 async function boot() {
@@ -93,6 +93,13 @@ async function boot() {
   echoUniforms.uSdf.value = field.texture();
   echoUniforms.uSdfOrigin.value.set(h.origin[0] - 0.5 * h.cell, h.origin[1] - 0.5 * h.cell, h.origin[2] - 0.5 * h.cell);
   echoUniforms.uSdfExtent.value.set(h.size[0] * h.cell, h.size[1] * h.cell, h.size[2] * h.cell);
+
+  // the light baked in Blender, as a volume for everything that is not cave wall
+  const lv = A.layout.light, lt = new THREE.Data3DTexture(new Uint8Array(A.litBuf), ...lv.size);
+  lt.format = THREE.RGBAFormat; lt.minFilter = lt.magFilter = THREE.LinearFilter; lt.unpackAlignment = 1; lt.needsUpdate = true;
+  echoUniforms.uLit.value = lt;
+  echoUniforms.uLitOrigin.value.set(...lv.origin).addScalar(-lv.cell / 2);
+  echoUniforms.uLitExtent.value.set(...lv.size).multiplyScalar(lv.cell);
 
   // cave rock
   const noise = makeRockNoise();
@@ -126,6 +133,7 @@ async function boot() {
   ui.setupSettings(rig, (q) => { quality = q; store.set('quality', q); applyQuality(); }, quality, sound);
   ui.ready(() => start());
   world.onGlyph = (id) => onGlyph(id);
+  world.onSky = () => ui.toast('Too bright, and roots all across. The singers\' gate is another way out.', 4);
   world.onSeed = (i) => onSeed(i);
   ui.updateHud(G);
   // render the title backdrop
@@ -333,6 +341,9 @@ function finish() {
   setTimeout(() => ui.end(`Moka found the way out. Starseeds: ${seeds} of ${total}. Places discovered: ${places} of ${ptotal}.` +
     (seeds < total || places < ptotal ? ' The Hollow still has secrets.' : ' Every secret of the Hollow is yours.'), () => location.reload()), 1800);
 }
+
+// opened from the main menu's own page: leaving hands control back to it
+if (window.parent !== window) document.querySelectorAll('a[href="index.html"]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); window.parent.postMessage('hollow-leave', '*'); }));
 
 boot().catch((e) => { console.error(e); ui.error(String(e)); });
 window.__hollow = () => G; window.__input = input;

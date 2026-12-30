@@ -42,14 +42,14 @@ TUNNELS = {
     # the gap behind the falling water into the alcove
     "falls_gap": [(92, 30.5, -13.0, 2.3), (92, 35.5, -12.5, 2.4)],
     # a crack in the ceiling of the Great Hollow: a moonbeam and a secret
-    "moon_crack": [(79, -9, 20, 1.6), (78, -10, 28, 1.25), (77, -10.5, 36, 1.1),
-                   (77.5, -10.0, 41, 1.6)],
+    "moon_crack": [(79, -9, 20, 1.9), (78, -10, 28, 1.7), (77, -10.5, 36, 1.65),
+                   (77.5, -10.0, 41, 1.9)],
     # down into the fungal garden
     "fungal_slope": [(72, -26, -12.5, 3.6), (69, -36, -17, 3.5), (66, -45, -21, 3.8),
                      (63, -52, -23, 5.0)],
     # a second, narrow way from the garden back up (a loop, for curiosity)
-    "root_crawl": [(46, -56, -24, 1.7), (40, -44, -20, 1.6), (40, -32, -15, 1.7),
-                   (46, -20, -13.5, 1.8), (54, -14, -12.5, 2.5)],
+    "root_crawl": [(46, -56, -24, 2.0), (40, -44, -20, 1.9), (40, -32, -15, 1.9),
+                   (46, -20, -13.5, 2.0), (54, -14, -12.5, 2.5)],
     # the Chimney: a deep vertical shaft up to the Crystal Crown
     "chimney": [(127, 14, 6, 4.4), (129, 15.5, 20, 3.9), (130.5, 17, 34, 3.5),
                 (127.5, 18.5, 48, 3.3), (128, 17, 60, 3.0), (128, 17, 67, 3.4)],
@@ -64,6 +64,57 @@ SOLID_BOXES = {
     # the raised ruin terrace on the east side of the Great Hollow
     "ruin_terrace": ((124, -12, -14.5), (12, 14, 4.0), 2.5),
 }
+
+SOLID_BOXES.update({
+    # stacked shelves either side of the falls: the stage the skylight plays on
+    "ledge_w1": ((79, 28, -13.0), (6.5, 6.5, 2.0), 0.9), "ledge_w2": ((76.5, 30, -7.2), (6.0, 5.5, 1.3), 0.7),
+    "ledge_w3": ((75, 31.5, -0.6), (5.0, 4.5, 1.1), 0.6),
+    "ledge_e1": ((105, 28, -12.6), (6.0, 6.5, 2.2), 0.9), "ledge_e2": ((108, 29, -5.6), (6.5, 5.5, 1.4), 0.7),
+    "ledge_e3": ((110, 29.5, 1.8), (5.0, 4.5, 1.1), 0.6),
+    "step_1": ((84, 9, -15.4), (3.6, 2.6, 1.0), 0.5), "step_2": ((101, 8, -15.2), (4.2, 2.4, 1.2), 0.5),
+})
+
+# The skylight: a wide well in the roof above the falls (air, swept spheres)
+SKYLIGHT = [(91, 13, 12, 7.0), (91, 15, 20, 7.4), (90, 17, 30, 8.6), (90, 18, 38, 10.0)]
+
+# Natural arches (solid, swept spheres): they frame the view the way a painter would
+ARCHES = {
+    "threshold": [(64, -19, -18, 4.2), (65, -14.5, -5, 3.0), (66.5, -8, 6, 2.5), (67, 1, 10, 2.3),
+                  (66.5, 10, 6.5, 2.6), (65, 16, -4, 3.2), (64, 20, -18, 4.4)],
+    "bridge":    [(103, -34, -4, 3.6), (106, -24, 4.5, 2.6), (109, -12, 9, 2.1), (112, 1, 9.5, 2.0),
+                  (115, 13, 5.5, 2.5), (117, 24, -5, 3.8)],
+}
+
+# How boldly the rock is chiselled: (centre, radii, strength).  Tunnels stay gentle.
+CHISEL = [((95, 0, 0), (54, 44, 34), 1.0), ((91, 16, 28), (16, 16, 20), 0.9), ((60, -63, -23), (27, 23, 17), 0.7),
+          ((128, 17, 72), (14, 13, 11), 0.5), ((20, 0, -1), (10, 7, 6), 0.3)]
+
+# Painter's lights, baked into the rock with Cycles: (kind, position, aim, colour, watts, size)
+LIGHTS = [
+    ("SPOT",  (82, 23, 39), (100, 5, -15), (1.0, 0.80, 0.52), 90000, 0.62),     # the shaft of old moonlight
+    ("AREA",  (90, 18, 37), (91, 14, 0), (0.62, 0.86, 1.0), 19800, 14),          # open sky above the well
+    ("POINT", (117, -10, -6), None, (1.0, 0.46, 0.16), 3600, 0.8),               # lanterns at the ruins
+    ("POINT", (131, -14, -7), None, (1.0, 0.42, 0.15), 2000, 0.6),
+    ("POINT", (92, 36, -11.5), None, (0.25, 0.85, 0.9), 1040, 0.6),              # behind the falls
+    ("POINT", (78, -10, 30), None, (0.55, 0.72, 1.0), 1040, 0.4),                # moon crack
+    ("AREA",  (62, -60, -12), (60, -64, -31), (0.80, 0.86, 0.42), 6000, 7),     # garden: leaf light
+    ("POINT", (47, -70, -26), None, (0.16, 0.60, 0.62), 1280, 1.5),
+    ("POINT", (128, 17, 74), None, (0.66, 0.56, 1.0), 620, 1.0),                # crown
+    ("POINT", (127, 14, 22), None, (0.30, 0.45, 0.85), 1040, 0.8),
+    ("POINT", (43, 0, 13.5), None, (1.0, 0.55, 0.26), 520, 0.6),                # painted roost
+    ("POINT", (-1.5, 1.5, 3.8), None, (0.35, 0.55, 1.0), 200, 0.5),              # roost
+    ("POINT", (30, -3.4, -1.0), None, (0.16, 0.62, 0.72), 180, 0.5),
+    ("POINT", (133, 21, 69), None, (1.0, 0.66, 0.40), 300, 0.8),                # a warm heart beside the crown stone
+    ("POINT", (48, 3, -1.5), None, (0.95, 0.66, 0.36), 360, 0.6),                # glow at the end of the passage
+    ("AREA",  (168, -3, 86), (168, -3, 0), (0.62, 0.74, 1.0), 19800, 9),         # the way out
+    # fill: soft pools that turn the big forms, warm facing cool
+    ("AREA",  (60, 2, 8), (72, 14, -8), (0.34, 0.58, 0.95), 2600, 9),
+    ("AREA",  (118, 6, 10), (108, -20, -8), (0.40, 0.46, 0.92), 2600, 9),
+    ("AREA",  (72, -14, 8), (84, 4, -14), (0.95, 0.62, 0.40), 1800, 7),
+    ("POINT", (12, 3, 1.2), None, (0.30, 0.52, 0.95), 130, 0.8),
+    ("POINT", (22, -2, -0.6), None, (0.95, 0.52, 0.28), 60, 0.6),
+    ("POINT", (38, 1, -2.0), None, (0.22, 0.62, 0.80), 160, 0.8),
+]
 
 # Gameplay markers (Blender coordinates)
 MARKERS = {

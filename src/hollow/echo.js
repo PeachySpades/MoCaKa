@@ -25,6 +25,9 @@ export const echoUniforms = {
   uGlowP: { value: Array.from({ length: MAX_GLOWS }, () => new THREE.Vector4(0, -999, 0, 1)) },
   uGlowC: { value: Array.from({ length: MAX_GLOWS }, () => new THREE.Vector4(0, 0, 0, 0)) },
   uSdf: { value: null },
+  uLit: { value: null },                                   // light baked in Blender, as a coarse volume
+  uLitOrigin: { value: new THREE.Vector3() },
+  uLitExtent: { value: new THREE.Vector3(1, 1, 1) },
   uSdfOrigin: { value: new THREE.Vector3() },
   uSdfExtent: { value: new THREE.Vector3(1, 1, 1) },
   uMoka: { value: new THREE.Vector4(0, 0, 0, 4.5) },       // xyz, radius of Moka's faint presence light
@@ -46,6 +49,9 @@ uniform vec4 uPingC[${MAX_PINGS}];
 uniform vec4 uGlowP[${MAX_GLOWS}];
 uniform vec4 uGlowC[${MAX_GLOWS}];
 uniform highp sampler3D uSdf;
+uniform highp sampler3D uLit;
+uniform vec3 uLitOrigin;
+uniform vec3 uLitExtent;
 uniform vec3 uSdfOrigin;
 uniform vec3 uSdfExtent;
 uniform vec4 uMoka;
@@ -66,6 +72,8 @@ float sdfAt(vec3 p) {
   vec3 uvw = (p - uSdfOrigin) / uSdfExtent;
   return (texture(uSdf, uvw).r * 255.0 - 128.0) / 16.0;
 }
+// the painter's light (lamps, skylight and bounce) at a point in the air
+vec3 litAt(vec3 p) { vec3 c = texture(uLit, (p - uLitOrigin) / uLitExtent).rgb; return c * c * 4.0; }
 // how much sound gets from a to b (1 = open air, ~0.15 = behind rock)
 float soundPath(vec3 a, vec3 b) {
   vec3 d = b - a; float L = length(d);
@@ -135,15 +143,15 @@ vec3 glowLight(vec3 p, vec3 n) {
 // The painted twilight: each part of the cave has its own colour of light, laid in
 // like a wash.  It is dim (the squeak still does the seeing) but never plain black.
 vec3 zoneTint(vec3 p) {
-  vec3 c = vec3(0.10, 0.20, 0.46) * 0.55; float w = 0.55;                     // deep ultramarine
+  vec3 c = vec3(0.13, 0.21, 0.37) * 0.55; float w = 0.55;                     // deep ultramarine
   #define ZONE(P, R, C) { vec3 q = (p - P) / R; float k = exp(-dot(q, q)); c += C * k * 1.6; w += k * 1.6; }
-  ZONE(vec3(2.0, 2.0, 0.0), vec3(11.0, 9.0, 9.0), vec3(0.62, 0.95, 1.75))          // the roost: first blue
+  ZONE(vec3(2.0, 2.0, 0.0), vec3(11.0, 9.0, 9.0), vec3(0.62, 0.90, 1.35))          // the roost: first blue
   ZONE(vec3(30.0, -3.0, 0.0), vec3(16.0, 8.0, 9.0), vec3(0.22, 0.86, 1.00))        // the passage: sea glass
   ZONE(vec3(92.0, -4.0, -24.0), vec3(26.0, 26.0, 20.0), vec3(0.14, 0.74, 0.86))    // the falls: turquoise
   ZONE(vec3(122.0, -7.0, 12.0), vec3(18.0, 13.0, 16.0), vec3(0.72, 0.40, 0.22))    // the ruins: lamp gold
   ZONE(vec3(79.0, -2.0, 6.0), vec3(13.0, 24.0, 14.0), vec3(0.42, 0.56, 0.78))      // moonbeam
   ZONE(vec3(60.0, -23.0, 63.0), vec3(24.0, 14.0, 20.0), vec3(0.16, 0.50, 0.30))    // the garden: leaf green
-  ZONE(vec3(128.0, 70.0, -17.0), vec3(16.0, 14.0, 16.0), vec3(0.42, 0.24, 0.80))   // the crown: violet
+  ZONE(vec3(128.0, 70.0, -17.0), vec3(16.0, 14.0, 16.0), vec3(0.34, 0.28, 0.58))   // the crown: violet
   ZONE(vec3(43.0, 12.0, 0.0), vec3(8.0, 6.0, 8.0), vec3(0.66, 0.42, 0.26))         // painted roost: clay
   ZONE(vec3(166.0, 50.0, 3.0), vec3(12.0, 50.0, 12.0), vec3(0.32, 0.44, 0.78))     // the way out: moonlight
   return c / w;
@@ -157,21 +165,31 @@ vec3 duskLight(vec3 p, vec3 n, float wobble) {
   vec3 z = zoneTint(p);
   float up = planes(n.y * 0.5 + 0.5, wobble);
   vec3 cool = z * vec3(0.62, 0.78, 1.25), warm = z * vec3(1.25, 1.10, 0.92);
-  return mix(cool, warm, up) * up * 0.62 * uDusk;
+  vec3 b = litAt(p + n * 1.2);
+  return (mix(cool, warm, up) * up * 0.24 + b * (0.22 + 1.0 * up) * 1.15) * uDusk;
 }
-vec3 hazeAt(vec3 p) { return zoneTint(p) * uFog.rgb * 0.115 * uDusk; }
+// air is not empty: haze takes the colour of the light it hangs in, so distance reads
+// as stacked washes, pale where the skylight pours in and ink blue where it doesn't
+vec3 hazeAt(vec3 p) {
+  vec3 d = p - cameraPosition; float L = length(d); d /= max(L, 1e-3); L = min(L, 75.0);
+  vec3 s = litAt(cameraPosition + d * L * 0.22) * 0.8 + litAt(cameraPosition + d * L * 0.45) + litAt(cameraPosition + d * L * 0.70) + litAt(cameraPosition + d * L * 0.93) * 0.9;
+  return (zoneTint(p) * 0.050 + s * 0.135 * vec3(0.84, 1.0, 1.10)) * uFog.rgb * uDusk;
+}
 vec3 echoFog(vec3 c, float dist, float revealed) {
-  float f = 1.0 - exp(-uFog.w * dist * (1.0 - 0.45 * clamp(revealed, 0.0, 1.0)));
+  float f = 1.0 - exp(-pow(uFog.w * 1.15 * dist * (1.0 - 0.45 * clamp(revealed, 0.0, 1.0)), 1.45));   // clear foreground, then washes
   return mix(c, hazeAt(gHazeP), f);
 }
 // solid rock seen in cross-section: inked strata, lit along the cut edge
 vec3 sectionPaint(vec3 p, float d) {
   vec3 z = zoneTint(p);
   float a = p.y * 0.55 + 0.9 * sin(p.x * 0.21 + p.z * 0.17) + 0.45 * sin(p.x * 0.63 - p.z * 0.4 + p.y * 0.3);
-  float band = smoothstep(0.35, 0.5, abs(fract(a * 0.5) - 0.5) * 2.0) * 0.5 + 0.5 * smoothstep(0.6, 0.68, fract(a * 1.7 + 0.2 * sin(p.x)));
-  vec3 c = mix(vec3(0.020, 0.024, 0.052), z * 0.10 + vec3(0.012, 0.012, 0.03), band);
-  c *= mix(1.0, 0.35, smoothstep(0.3, 5.0, d));
-  c += (z * 0.55 + 0.03) * exp(-d * 5.0) * 0.55;        // the lip catches the light
+  float band = smoothstep(0.40, 0.55, abs(fract(a * 0.5) - 0.5) * 2.0);
+  // a dark foreground frame, like the near rocks in a painting: ink with a breath of strata,
+  // and a thin lip of rock that catches whatever light is in the room behind it
+  vec3 c = mix(vec3(0.014, 0.013, 0.022), vec3(0.026, 0.022, 0.030) + z * 0.012, band);
+  c *= mix(1.0, 0.30, smoothstep(0.4, 6.0, d));
+  vec3 lip = z * 0.10 + litAt(p) * 0.8 * vec3(0.60, 0.48, 0.38) + vec3(0.030, 0.024, 0.022);
+  c += min(lip, vec3(0.5)) * (exp(-d * 9.0) + 0.16 * exp(-d * 1.8));
   return c;
 }
 `;
@@ -200,7 +218,8 @@ export function echoify(mat, opts = {}) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vEchoW;\nuniform float uRim;\nuniform float uRevealGain;\nuniform float uGlowGain;\nuniform sampler2D tGrain;\n${ECHO_GLSL}\nvec4 gEchoAcc = vec4(0.0);`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        if (uCutOn > 0.5 && dot(vEchoW, uCut.xyz) < uCut.w) discard;`)
+        if (uCutOn > 0.5 && dot(vEchoW, uCut.xyz) < uCut.w) discard;
+        ${opts.hero ? '' : 'if (distance(cameraPosition, vEchoW) < 0.7 + 1.5 * echoHash(floor(vEchoW * 9.0))) discard;     // leaves part in front of the lens'}`)
       .replace('#include <roughnessmap_fragment>', `${opts.grain ? `
         {
           // weathering: the cave's own noise, so props sit in the same rock as the walls
@@ -241,7 +260,7 @@ export function echoify(mat, opts = {}) {
           #ifdef USE_COLOR_ALPHA
             // living light: always breathing a little, flaring as sound washes over it
             float breath = 0.85 + 0.15 * sin(uTime * 1.1 + vEchoW.x * 0.7 + vEchoW.z * 0.9);
-            totalEmissiveRadiance += vColor.rgb * vColor.a * uGlowGain * (breath * 1.7 + e.x * 1.3 + e.y * 1.8);
+            totalEmissiveRadiance += vColor.rgb * vColor.a * uGlowGain * (breath * 0.62 + e.x * 0.7 + e.y * 1.1);
           #endif` : ''}
         }`)
       .replace('#include <fog_fragment>', `
@@ -251,7 +270,7 @@ export function echoify(mat, opts = {}) {
           ${opts.hero ? 'gl_FragColor.a = 0.0;       // keeps the face crisp in the painted pass' : ''}
         }`);
   };
-  mat.customProgramCacheKey = () => 'echo' + rim + '_' + reveal + glow + !!opts.hero + !!opts.grain;
+  mat.customProgramCacheKey = () => 'echo2' + rim + '_' + reveal + glow + !!opts.hero + !!opts.grain;
   return mat;
 }
 

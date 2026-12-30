@@ -87,7 +87,7 @@ export class Painter {
         // bristle and canvas
         float br = n(vec2(dot(pix, dir) * 0.05, dot(pix, vec2(-dir.y, dir.x)) * 0.55)) - 0.5;
         float cv = (n(pix * 0.9) - 0.5) * 0.5 + (h(floor(pix)) - 0.5) * 0.25;
-        c *= 1.0 + br * 0.10 * c0.a + cv * 0.045;
+        c *= 1.0 + br * (0.03 + 0.07 * smoothstep(0.01, 0.05, length(g))) * c0.a + cv * 0.045;
         vec2 v = vUv - 0.5; c *= 1.0 - dot(v, v) * 0.75;
         gl_FragColor = vec4(c, 1.0);
       }`);

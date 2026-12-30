@@ -13,7 +13,7 @@ sc = reset_scene(); lib = bpy.data.collections.new("Props"); sc.collection.child
 STONE = vc_material("stone", .9); LIVING = vc_material("living", .6); CRYSTAL = vc_material("crystal", .12)
 R0, R1, R2 = (.075, .085, .115), (.17, .18, .20), (.30, .27, .23)          # slate, dry slate, sediment
 S0, S1 = (.17, .145, .115), (.36, .31, .24)                                # ruin sandstone
-TEAL, AQUA, VIOLET, AMBER = (.05, .62, .56), (.35, .95, .88), (.42, .20, .95), (1.0, .52, .16)
+TEAL, AQUA, VIOLET, AMBER = (.12, .34, .30), (.52, .74, .60), (.34, .24, .62), (1.0, .52, .16)     # muted: light comes from the baked lamps, not from paint
 rnd = random.Random(3)
 
 # ---- rock -------------------------------------------------------------------
@@ -108,9 +108,9 @@ def cluster(name, sd, n, H, w, c0, c1, g):
         a = rr.uniform(0, TAU); t = (i / n) ** .8; ln = H * (1 - .72 * t) * rr.uniform(.85, 1.1); d = Vector((math.cos(a) * t * 1.05, math.sin(a) * t * 1.05, 1))
         P.crystal((math.cos(a) * t * w * 2.6, math.sin(a) * t * w * 2.6, -.2), d, ln, w * (1 - .5 * t) * rr.uniform(.8, 1.15), c0, c1, .02, g, seed=sd * 50 + i)
     P.build(lib, CRYSTAL, flat=True)
-cluster("crystal_a", 1, 11, 2.6, .30, (.09, .05, .22), (.48, .32, .98), .34)
-cluster("crystal_b", 2, 7, 4.6, .50, (.05, .07, .22), (.34, .46, 1.0), .28)
-cluster("crystal_c", 3, 13, 1.1, .13, (.05, .16, .20), (.38, .90, .98), .40)
+cluster("crystal_a", 1, 11, 2.6, .30, (.10, .08, .19), (.44, .36, .66), .10)
+cluster("crystal_b", 2, 7, 4.6, .50, (.08, .10, .20), (.40, .48, .74), .08)
+cluster("crystal_c", 3, 13, 1.1, .13, (.09, .16, .19), (.46, .70, .72), .12)
 P = Part("crystal_shard"); P.crystal((0, 0, -.2), (0, 0, 1), .5, .09, (.2, .1, .4), (.6, .4, 1), .2, .6, 5, 4); P.build(lib, CRYSTAL, flat=True)
 P = Part("crystal_veil")                      # fills the Chimney: interlocking blades around a ring
 for i in range(46):
@@ -209,9 +209,13 @@ export_glb(os.path.join(ASSET_DIR, "props.glb"), selected=True, animations=False
 # Placement: rays from inside each space land on the real cave mesh
 cave = os.path.join(BLEND_DIR, "hollow_cave.blend")
 with bpy.data.libraries.load(cave, link=True) as (src, dst): dst.objects = [o for o in src.objects if o.startswith("cave_")]
-vs, fs = [], []
+vs, fs, lum = [], [], []
 for o in dst.objects:
-    k = len(vs); vs += [v.co.copy() for v in o.data.vertices]; fs += [[i + k for i in p.vertices] for p in o.data.polygons]
+    k = len(vs); vs += [v.co.copy() for v in o.data.vertices]; lum += [max(d.vector) for d in o.data.attributes['_LIGHT'].data]; fs += [[i + k for i in p.vertices] for p in o.data.polygons]
+from mathutils.kdtree import KDTree
+kd = KDTree(len(vs)); [kd.insert(v, i) for i, v in enumerate(vs)]; kd.balance()
+def lit(p): q = kd.find_n(p, 4); return sum(lum[i] for _, i, _ in q) / 4       # how much of the painted light lands here
+SHADE_OK = ("stalactite", "stalagmite", "boulder", "root", "crystal", "rubble", "slab")
 bvh = BVHTree.FromPolygons(vs, fs); print("cave bvh", len(fs))
 C = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1))); Ci = C.inverted()
 inst, glows, solids, placed = {}, [], [], []
@@ -244,6 +248,8 @@ def scatter(space, names, count, kind, scale, gap, align=.5, sink=.1, cb=None, k
         if (kind == "floor" and nz < .72) or (kind == "ceil" and nz > -.6) or (kind == "wall" and abs(nz) > .45): continue
         if space == "great_hollow" and kind == "floor" and p.z < -15.7: continue            # not under water
         if keep and not keep(p): continue
+        # plants gather where light reaches, in drifts, and leave the dark rock bare
+        if not names[0].startswith(SHADE_OK) and space in ('great_hollow', 'fungal_garden') and rnd.random() > min(1, .10 + 2.2 * lit(p)) * (1 if wob(p, .16, 5) > -.05 else .25): continue
         s = rnd.uniform(*scale)
         if flat:                                      # flat pieces only go where the rock really is flat
             u = n.orthogonal().normalized(); v = n.cross(u)
@@ -262,18 +268,18 @@ def big(p, n, s, nm):
     H = (4.2 if nm == "shroom_tall" else 2.2) * s; glow(p + Vector((0, 0, H * .82)), 8.5 * s + 2, (.13, .62, .56), .85, note=rnd.randint(0, 6)); solid(p, p + Vector((0, 0, H)), .32 * s)
 scatter("fungal_garden", ["shroom_tall", "shroom_tall", "shroom_wide"], 9, "floor", (.65, 1.75), 3.2, .15, .1, big)
 scatter("fungal_garden", ["shroom_small", "fern", "fern"], 80, "floor", (.7, 1.6), .9, .6, .02)
-scatter("fungal_garden", ["glowvine"], 26, "ceil", (.8, 1.7), 1.6, .1, 0)
+scatter("fungal_garden", ["glowvine"], 10, "ceil", (.8, 1.7), 1.6, .1, 0)
 scatter("fungal_garden", ["root_a", "root_b", "stalactite_a"], 16, "ceil", (.8, 1.5), 2.4, .3, .05)
 scatter("fungal_garden", ["shelf_fungus"], 22, "wall", (.8, 1.8), 1.6, 1, .05)
 # The Great Hollow: big, quiet, a few islands of light that pull the eye onward
 lamp = lambda p, n, s, nm: glow(p + n * 1.3 * s, 6 * s + 2, (.12, .52, .50), .55, note=rnd.randint(0, 6))
-scatter("great_hollow", ["shroom_wide", "shroom_tall"], 9, "floor", (.45, .95), 9, .2, .1, lambda p, n, s, nm: (lamp(p, n, s, nm), solid(p, p + Vector((0, 0, 2.4 * s)), .3 * s)))
+scatter("great_hollow", ["shroom_wide", "shroom_tall"], 4, "floor", (.45, .95), 9, .2, .1, lambda p, n, s, nm: (lamp(p, n, s, nm), solid(p, p + Vector((0, 0, 2.4 * s)), .3 * s)))
 scatter("great_hollow", ["stalagmite_a", "stalagmite_b", "boulder_a", "boulder_b"], 75, "floor", (.7, 2.0), 1.7, .4, .12)
 scatter("great_hollow", ["shroom_small", "fern"], 70, "floor", (.6, 1.3), 1.0, .6, .02, keep=lambda p: wob(p, .12, 3) > .02)
 scatter("great_hollow", ["stalactite_a", "stalactite_b", "stalactite_c"], 130, "ceil", (.8, 2.3), 1.5, .15, .1)
-scatter("great_hollow", ["glowvine"], 26, "ceil", (.9, 2.0), 2, .1, 0, keep=lambda p: p.y > 8 or p.x < 70)
+scatter("great_hollow", ["glowvine"], 7, "ceil", (.9, 2.0), 2, .1, 0, keep=lambda p: p.y > 8 or p.x < 70)
 scatter("great_hollow", ["root_a"], 10, "ceil", (1.2, 2.2), 4, .2, .05)
-scatter("great_hollow", ["crystal_a", "crystal_c"], 14, "wall", (.7, 1.5), 4, 1, .1, lambda p, n, s, nm: glow(p + n * s, 5 * s + 1.5, (.34, .22, .85), .5, note=rnd.randint(4, 11)), keep=lambda p: p.z < 4)
+scatter("great_hollow", ["crystal_a", "crystal_c"], 7, "wall", (.7, 1.5), 4, 1, .1, lambda p, n, s, nm: glow(p + n * s, 5 * s + 1.5, (.34, .22, .85), .5, note=rnd.randint(4, 11)), keep=lambda p: p.z < 4)
 # Crystal Crown, geode, painted roost, roost
 cry = lambda p, n, s, nm: glow(p + n * s * 1.4, 5 * s + 2.5, (.36, .26, .95), .55, note=rnd.randint(5, 11)) if s > .8 else None
 scatter("crystal_crown", ["crystal_b", "crystal_a"], 16, "floor", (.6, 1.3), 1.9, .75, .1, cry); scatter("crystal_crown", ["crystal_a", "crystal_c"], 20, "wall", (.6, 1.4), 1.5, 1, .1, cry); scatter("crystal_crown", ["crystal_a", "crystal_c", "crystal_b"], 14, "ceil", (.4, .9), 1.6, 0, 0)
