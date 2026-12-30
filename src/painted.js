@@ -331,7 +331,10 @@
         }`, { BR: R });
       this.mPaint = [paint(0), paint(2), paint(3)];
       const want = /[?&]paint=([0-2])/.exec(location.search);
-      this.fixed = !!want; this.level = want ? +want[1] : 2; this.slow = 0; this.fast = 0; this.last = 0; this.cap = [620, 760, 1000];
+      const q = window.EchoPrefs?.get('quality');
+      this.fixed = !!want || q === 'high' || q === 'low'; this.level = want ? +want[1] : q === 'low' ? 0 : 2;
+      if (!want) window.EchoPrefs?.on((k, v) => { if (k === 'quality') { this.fixed = v !== 'auto'; this.level = v === 'low' ? 0 : 2; } });
+      this.slow = 0; this.fast = 0; this.last = 0; this.cap = [620, 760, 1000];
     }
     // how many canvas pixels per CSS pixel: the painted frame never needs a phone's full 3x
     ratio(H) { return Math.min(window.devicePixelRatio || 1, 2, this.cap[this.level] / Math.max(1, H)); }

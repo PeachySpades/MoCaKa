@@ -566,7 +566,7 @@
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => { keys.clear(); sticks.clear(); });
 
-  let touchUsed = matchMedia('(pointer: coarse)').matches;
+  const Prefs = window.EchoPrefs;
   const dashButton = () => ({ x: W - 64, y: H - Math.max(124, H * 0.3), r: 42 });
   // the SLASH button sits to the left of DASH, a little lower (same place as in Explore)
   const slashButton = () => { const d = dashButton(); return { x: d.x - d.r - 50, y: Math.min(H - 44, d.y + 34), r: 34 }; };
@@ -592,12 +592,12 @@
     if (!active || paused) return;
     e.preventDefault();
     window.EchoAudio?.unlock?.();
-    if (e.pointerType === 'touch') touchUsed = true;
+    
     if (guide) { guideTap(e.clientX, e.clientY); return; }
     if (spectating()) { cycleWatch(1); return; }
     if (powerShown() && inButton(powerButton(), e.clientX, e.clientY)) { act(0, 'special'); return; }
-    if (touchUsed && inDashButton(e.clientX, e.clientY)) { act(0, 'dash'); return; }
-    if (touchUsed && inSlashButton(e.clientX, e.clientY)) { act(0, 'slash'); return; }
+    if (Prefs.touch && inDashButton(e.clientX, e.clientY)) { act(0, 'dash'); return; }
+    if (Prefs.touch && inSlashButton(e.clientX, e.clientY)) { act(0, 'slash'); return; }
     const owner = zoneAt(e.clientX, e.clientY);
     // a second finger in your zone squeaks while the first one steers
     if ([...sticks.values()].some((s) => s.owner === owner)) { act(owner, 'squeak'); return; }
@@ -2623,7 +2623,7 @@
     if (explore) drawWayMarker();
     drawOffscreenMates();
     drawHud();
-    if (touchUsed && localCount === 1 && phase === 'play') { drawDashButton(); drawSlashButton(); }
+    if (Prefs.touch && localCount === 1 && phase === 'play') { drawDashButton(); drawSlashButton(); }
     if (powerShown()) drawPowerButton();
     if (guide) { drawGuide(); return; }
     drawSticks();
@@ -3798,7 +3798,7 @@
         : [...intro,
           'Fallen bats stay put: fly to them and stay close to revive them.',
           localCount > 1 ? `Each player owns ${['', 'the screen', 'half', 'a third', 'a quarter'][localCount]} of the screen · tap: squeak · flick: dash · keys: slash`
-            : touchUsed ? 'Drag to fly · tap to squeak · DASH bites · SLASH swats' : 'WASD/arrows fly · F/Space squeak · G dash-bite · X/H wing slash · Esc pause'];
+            : Prefs.touch ? 'Drag to fly · tap to squeak · DASH bites · SLASH swats' : 'WASD/arrows fly · F/Space squeak · G dash-bite · X/H wing slash · Esc pause'];
       lines.forEach((t, k) => {
         ctx.font = `${k ? 600 : 700} ${size * (k ? 0.8 : 1)}px ${FONT}`;
         ctx.fillStyle = 'rgba(5, 6, 15, 0.75)'; ctx.fillText(t, cx + 1, mid + size * (1.1 + k * 1.25) + 2);
@@ -3840,7 +3840,7 @@
       ctx.restore();
     }
     const many = watchable().length > 1;
-    const tip = !many ? 'You stay put where you fell' : touchUsed ? 'Tap to switch' : 'Space or arrows to switch';
+    const tip = !many ? 'You stay put where you fell' : Prefs.touch ? 'Tap to switch' : 'Space or arrows to switch';
     const sub = explore && teamHearts > 0 ? 'A teammate has to fly to you (they have a heart)' : 'A teammate has to fly to you, or reach the next lantern';
     ctx.font = `700 ${size * 0.95}px ${FONT}`;
     const lab = 'Watching: ', wl = ctx.measureText(lab).width, wn = ctx.measureText(t.name).width;
@@ -3956,7 +3956,7 @@
       ctx.fillStyle = '#f4f1ff';
       ctx.fillText(txt, tx, ty + 1);
     }
-    if (!touchUsed) {
+    if (!Prefs.touch) {
       ctx.font = `700 ${Math.round(bt.r * 0.28)}px ${FONT}`;
       ctx.fillStyle = 'rgba(244, 241, 255, 0.75)';
       ctx.fillText('E', bt.x + bt.r * 0.78, bt.y + bt.r * 0.78);
@@ -4482,7 +4482,7 @@
       ctx.font = `800 ${Math.round(b.h * 0.5)}px ${FONT}`;
       ctx.fillStyle = 'rgba(6, 30, 22, 0.5)'; ctx.fillText('START!', W / 2, b.y + b.h / 2 + 2);
       ctx.fillStyle = '#ffffff'; ctx.fillText('START!', W / 2, b.y + b.h / 2);
-      if (!touchUsed) {
+      if (!Prefs.touch) {
         ctx.font = `600 ${Math.round(10 * u)}px ${FONT}`;
         ctx.fillStyle = 'rgba(232, 236, 255, 0.7)'; ctx.textAlign = 'left';
         ctx.fillText('or press Enter', b.x + b.w + 10 * u, b.y + b.h / 2);
@@ -4574,7 +4574,7 @@
       fog: L.fog, grid: L.grid, w: L.w, h: L.h, wall: wallRgb(), coop: true,
       title: L.def.stageName || 'Explore',
       sub: [stageCount() > 1 ? `Cave ${stage + 1} of ${stageCount()}` : '', nk ? `Keys ${got}/${nk}` : ''].filter(Boolean).join(' · '),
-      hint: touchUsed ? 'Tap to close' : mode === 'local' && localCount > 1 ? 'Tab to close' : 'M to close',
+      hint: Prefs.touch ? 'Tap to close' : mode === 'local' && localCount > 1 ? 'Tab to close' : 'M to close',
       danger: !!(me && !me.ko && me.hurt > 0),
       gateKey: L.gates.map((gt) => (gt.open ? 1 : 0)).join(''),
       tint: (k) => { const id = L.gateAt[k]; return id >= 0 && !L.gates[id].open ? GATE_COLS[id % GATE_COLS.length] : null; },

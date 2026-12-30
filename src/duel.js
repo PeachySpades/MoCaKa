@@ -610,7 +610,7 @@
   addEventListener('blur', () => { keys.clear(); sticks.clear(); });
 
   // A dash button for the single-player-per-device layouts, on touch screens
-  let touchUsed = matchMedia('(pointer: coarse)').matches;
+  const Prefs = window.EchoPrefs;
   // kept well above the bottom-right corner, where hosting badges like to sit
   const dashButton = () => ({ x: W - 64, y: H - Math.max(124, H * 0.3), r: 42 });
   const inDashButton = (cx, cy) => {
@@ -637,7 +637,7 @@
   };
   const buttonsShown = () => localCount === 1 && countdown <= 0 && !guide && !spectating();
   const specialShown = () => buttonsShown() && !!localBat(0)?.held;
-  const biteShown = () => buttonsShown() && touchUsed;
+  const biteShown = () => buttonsShown() && Prefs.touch;
   const actionShown = () => specialShown() || biteShown();
 
   // Touch zones: one player owns the screen, 2–3 split it into columns, 4 into quarters
@@ -653,7 +653,7 @@
     if (!active) return;
     e.preventDefault();
     window.EchoAudio?.unlock();
-    if (e.pointerType === 'touch') touchUsed = true;
+    
     // the controls guide swallows taps; only its Start button does anything
     if (guide) {
       guideTap(e.clientX, e.clientY);
@@ -3247,7 +3247,7 @@
       ctx.fillStyle = '#f4f1ff';
       ctx.fillText(txt, tx, ty + 1);
     }
-    if (!touchUsed && pw) {
+    if (!Prefs.touch && pw) {
       ctx.font = `700 ${Math.round(bt.r * 0.28)}px ${FONT}`;
       ctx.fillStyle = 'rgba(244, 241, 255, 0.8)';
       ctx.fillText('E', bt.x + bt.r * 0.78, bt.y - bt.r * 0.78);
@@ -3454,7 +3454,7 @@
   };
   const mapInfoKey = () => (arenaMode === 'xtreme' ? 'xtreme' : arenaMode === 'morph' ? 'morph' : arena?.def.open ? 'sky' : MAP_INFO[styleNow()] ? styleNow() : 'morph');
   function guideCards() {
-    const multi = localCount > 1, keys = !touchUsed, m = MAP_INFO[mapInfoKey()];
+    const multi = localCount > 1, keys = !Prefs.touch, m = MAP_INFO[mapInfoKey()];
     const specials = powerOn.filter((t) => POWERS[t].special).map((t) => POWERS[t].name), instant = powerOn.filter((t) => !POWERS[t].special).map((t) => POWERS[t].name);
     return [
       { id: 'fly', title: 'FLY', key: 'WASD / arrows',
@@ -3842,7 +3842,7 @@
       ctx.font = `700 ${Math.round(15 * u)}px ${HEAD}`;
       ctx.fillStyle = `rgb(${rgb})`;
       ctx.fillText(open.title, tx, C.y + 15 * u);
-      if (!touchUsed && open.key) {
+      if (!Prefs.touch && open.key) {
         const t1 = ctx.measureText(open.title).width;
         ctx.font = `700 ${Math.round(9.5 * u)}px ${FONT}`;
         const kw = ctx.measureText(open.key).width + 10 * u, kh = 14 * u, kx = tx + t1 + 8 * u;
@@ -3890,7 +3890,7 @@
       }
       ctx.font = `600 ${Math.round(10 * u)}px ${FONT}`;
       ctx.fillStyle = `rgba(232, 236, 255, ${0.55 + 0.25 * Math.sin(T * 3)})`;
-      ctx.fillText(touchUsed ? 'Tap an icon to learn more' : 'Click an icon to learn more', W / 2, L.icons[0].y + L.icons[0].r + 25 * u);
+      ctx.fillText(Prefs.touch ? 'Tap an icon to learn more' : 'Click an icon to learn more', W / 2, L.icons[0].y + L.icons[0].r + 25 * u);
     }
     // Start! (this device offline, or the host online), or a wait for the host
     const b = L.start;
@@ -3905,7 +3905,7 @@
       ctx.font = `800 ${Math.round(b.h * 0.5)}px ${HEAD}`;
       ctx.fillStyle = 'rgba(6, 30, 22, 0.5)'; ctx.fillText(L.round ? 'NEXT ROUND!' : 'START!', W / 2, b.y + b.h / 2 + 2);
       ctx.fillStyle = '#ffffff'; ctx.fillText(L.round ? 'NEXT ROUND!' : 'START!', W / 2, b.y + b.h / 2);
-      if (!touchUsed) {
+      if (!Prefs.touch) {
         ctx.font = `600 ${Math.round(10 * u)}px ${FONT}`;
         ctx.fillStyle = 'rgba(232, 236, 255, 0.7)'; ctx.textAlign = 'left';
         ctx.fillText('or press Enter', b.x + b.w + 10 * u, b.y + b.h / 2);
@@ -4574,7 +4574,7 @@
       ctx.fillStyle = 'rgba(232, 236, 255, 0.65)';
       ctx.font = `600 ${size * 0.8}px ${FONT}`;
       const how = localCount === 1
-        ? (touchUsed ? 'Drag to fly · tap to squeak · BITE·DASH to bite · JUMP over walls, echoes and bites (3 jumps)'
+        ? (Prefs.touch ? 'Drag to fly · tap to squeak · BITE·DASH to bite · JUMP over walls, echoes and bites (3 jumps)'
           : 'WASD or arrows to fly · F to squeak · G to bite·dash · R to jump (3 jumps) · E to use a power · Esc to pause')
         : `Each player owns ${['', 'the screen', 'half', 'a third', 'a quarter'][localCount]} of the screen · tap to squeak · flick to dash`;
       ctx.fillText(how, W / 2, mid + size * 2.7);
@@ -4610,7 +4610,7 @@
       ctx.font = `700 ${size * 0.95}px ${HEAD}`;
       const more = bats.filter((b) => !b.out).length > 1;
       const text = w ? `Watching ${w.name}` : "You're out · watching";
-      const hint = more ? (touchUsed ? 'tap to switch' : 'Space / click to switch') : '';
+      const hint = more ? (Prefs.touch ? 'tap to switch' : 'Space / click to switch') : '';
       ctx.font = `700 ${size * 0.9}px ${HEAD}`;
       const t1 = ctx.measureText(text).width;
       ctx.font = `600 ${size * 0.75}px ${FONT}`;

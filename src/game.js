@@ -387,7 +387,7 @@
   addEventListener('blur', () => { keys.clear(); stick = null; });
 
   // the DASH button, bottom right on touch screens (in the same spot as in battle)
-  let touchUsed = isTouch;
+  const Prefs = window.EchoPrefs;
   const dashButton = () => ({ x: W - 64, y: H - Math.max(124, H * 0.3), r: 42 });
   const inDashButton = (cx, cy) => {
     const rect = canvas.getBoundingClientRect(), b = dashButton();
@@ -404,10 +404,10 @@
     e.preventDefault();
     if (state !== 'play') return;
     unlockAudio();
-    if (e.pointerType === 'touch') touchUsed = true;
+    
     // a press on DASH only dashes: it never squeaks or starts steering
-    if (touchUsed && inDashButton(e.clientX, e.clientY)) { dash(); return; }
-    if (touchUsed && inSlashButton(e.clientX, e.clientY)) { slash(); return; }
+    if (Prefs.touch && inDashButton(e.clientX, e.clientY)) { dash(); return; }
+    if (Prefs.touch && inSlashButton(e.clientX, e.clientY)) { slash(); return; }
     if (!stick) {
       stick = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
       canvas.setPointerCapture?.(e.pointerId);
@@ -1265,7 +1265,7 @@
     ctx.fillStyle = vignette.g;
     ctx.fillRect(0, 0, W, H);
     drawHud();
-    if (touchUsed && state === 'play') { drawDashButton(); drawSlashButton(); }
+    if (Prefs.touch && state === 'play') { drawDashButton(); drawSlashButton(); }
     drawStick();
   }
   let vignette = null;
@@ -1815,7 +1815,7 @@
       const k = Math.min(1, hintTimer);
       ctx.globalAlpha = k;
       ctx.font = `600 ${Math.round(size * 0.78)}px ${HUD_FONT}`;
-      const hint = touchUsed ? 'DRAG TO FLY  ·  TAP TO SQUEAK  ·  DASH  ·  BITE' : 'ARROWS TO FLY  ·  SPACE SQUEAK  ·  G DASH  ·  H BITE';
+      const hint = Prefs.touch ? 'DRAG TO FLY  ·  TAP TO SQUEAK  ·  DASH  ·  BITE' : 'ARROWS TO FLY  ·  SPACE SQUEAK  ·  G DASH  ·  H BITE';
       const iw = ctx.measureText(hint).width + 40, ih = size * 1.55, iy = H - ih - 10, ly = iy + ih / 2, ll = Math.min(48, W * 0.05);
       ctx.strokeStyle = 'rgba(150, 130, 255, 0.45)'; ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -2274,7 +2274,7 @@
     return {
       fog, grid: L.grid, w: L.w, h: L.h, wall: COL.wall, coop: false,
       title: L.def.name || 'Explore', sub: `${got} / ${L.moths.length} moths`,
-      hint: touchUsed ? 'Tap to close' : 'M to close',
+      hint: Prefs.touch ? 'Tap to close' : 'M to close',
       bats: [{ x: moka.x, y: moka.y, rgb, me: true }],
       items: [
         ...L.moths.filter((m) => !m.got).map((m) => ({ k: 'moth', x: m.x, y: m.y })),
@@ -2297,6 +2297,7 @@
   // ---- Screens -----------------------------------------------------------
   function showOverlay(which) {
     $('title-screen').hidden = which !== 'title';
+    for (const id of ['levels-screen', 'settings-screen']) $(id).hidden = true;
     $('end-screen').hidden = which !== 'end';
     $('battle-screen').hidden = which !== 'battle';
     $('powers-screen').hidden = true;
@@ -2379,13 +2380,13 @@
     else toLobby();
   }
 
-  function enterGame(newMode) {
+  function enterGame(newMode, level) {
     unlockAudio();
     try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch { /* not allowed here */ }
     try { screen.orientation?.lock?.('landscape').catch(() => {}); } catch { /* not supported */ }
     // Explore carries on from the next cave not yet flown
     const next = Math.max(0, Math.min(window.ECHO_LEVELS.length - 1, store.get('echo-caves-next') || 0));
-    startGame(newMode, newMode === 'cave' ? next : 0);
+    startGame(newMode, level ?? (newMode === 'cave' ? next : 0));
   }
 
   function primaryAction() {
@@ -2461,8 +2462,8 @@
   $('sound-toggle').addEventListener('click', () => { unlockAudio(); setMuted(!muted); });
   $('lobby-sound').addEventListener('click', () => { unlockAudio(); setMuted(!muted); });
   setMuted(muted);
-  $('play-button').addEventListener('click', () => enterGame('cave'));
-  $('run-button').addEventListener('click', () => enterGame('run'));
+  $('play-button').addEventListener('click', () => { unlockAudio(); window.EchoShell ? EchoShell.openLevels() : enterGame('cave'); });
+  $('run-button').addEventListener('click', () => { unlockAudio(); window.EchoShell ? EchoShell.go(() => enterGame('run')) : enterGame('run'); });
   $('end-button').addEventListener('click', primaryAction);
   // Multiplayer: the title card opens the lobby; its tabs pick Battle or Co-op Run
   const lobbyFor = (game) => () => { unlockAudio(); openLobby(); document.querySelector(`[data-game="${game}"]`).click(); };
@@ -2657,22 +2658,22 @@
         const steps = `<div class="stepper"><button type="button" data-lv="-1" data-seat="${k}" aria-label="Easier" ${!edit || i === 0 ? 'disabled' : ''}>‹</button>`
             + `<span>${LEVEL_NAMES[lv]}</span><button type="button" data-lv="1" data-seat="${k}" aria-label="Harder" ${!edit || i === 2 ? 'disabled' : ''}>›</button></div>`;
         return `<div class="slot on${xl}" style="--c: ${bat.c}">${num}`
-          + (edit ? `<button type="button" class="x" data-remove="${k}" aria-label="Remove CPU">✕</button>` : '')
+          + (edit ? `<button type="button" class="x" data-remove="${k}" aria-label="Remove CPU"><svg><use href="#i-close"/></svg></button>` : '')
           + `<div class="seat-art"><canvas class="seat-bat" data-seat-bat="${k}"></canvas></div><b>${coop ? 'Buddy' : 'CPU'}</b>${steps}</div>`;
       }
       // the last empty seat invites a friend (when there's room for one), the rest add CPU bats
       const invite = room?.role !== 'guest' && empties >= 2 && k === shown - 1;
-      if (!edit) return `<div class="slot open${xl}" style="--c: ${bat.c}">${num}<span class="plus">+</span><b>Open</b><small>Waiting for the host</small></div>`;
-      if (invite) return `<button type="button" class="slot add${xl}" data-invite style="--c: ${bat.c}">${num}<span class="plus">+</span><b>Add Player</b><small>${room ? 'Share the code' : 'Invite online'}</small></button>`;
-      return `<button type="button" class="slot add${xl}" data-add="${k}" style="--c: ${bat.c}">${num}<span class="plus">+</span><b>${coop ? 'Add Buddy' : 'Add CPU'}</b><small>${coop ? 'A CPU bat on your team' : 'Easy / Normal / Hard'}</small></button>`;
+      if (!edit) return `<div class="slot open${xl}" style="--c: ${bat.c}">${num}<span class="plus"><svg><use href="#i-plus"/></svg></span><b>Open</b><small>Waiting for the host</small></div>`;
+      if (invite) return `<button type="button" class="slot add${xl}" data-invite style="--c: ${bat.c}">${num}<span class="plus"><svg><use href="#i-plus"/></svg></span><b>Invite a friend</b><small>${room ? 'Share the code' : 'Play online'}</small></button>`;
+      return `<button type="button" class="slot add${xl}" data-add="${k}" style="--c: ${bat.c}">${num}<span class="plus"><svg><use href="#i-plus"/></svg></span><b>${coop ? 'Add Buddy' : 'Add CPU'}</b><small>${coop ? 'A CPU bat on your team' : 'Easy / Normal / Hard'}</small></button>`;
     }).join('') + (grow ? '<button type="button" class="grow" data-add="4" aria-label="Add a fifth bat for a Big Brawl">'
       + '<span class="dots" aria-hidden="true">' + BAT_SEATS.slice(4).map((b) => `<i style="--c: ${b.c}"></i>`).join('') + '</span>'
-      + '<b>+ Big Brawl</b><small>up to 8 bats</small></button>' : '');
+      + '<b>Big Brawl</b><small>up to 8 bats</small></button>' : '');
     // the Battle tab lights up as a Big Brawl once there are more than four bats
     const battleTab = document.querySelector('[data-game="battle"]');
     battleTab.classList.toggle('big', big && !coop);
     $('battle-tab-name').textContent = big && !coop ? 'Big Brawl' : 'Battle';
-    $('battle-tab-note').textContent = big && !coop ? `${total} bats · bigger cave!` : 'Bite your rivals!';
+    $('battle-tab-note').textContent = big && !coop ? `${total} bats, a bigger cave` : 'Bite your rivals';
     // settings
     const mark = (sel, key, val, lock = true) => document.querySelectorAll(sel).forEach((b) => {
       const on = String(b.dataset[key]) === String(val);
@@ -2689,7 +2690,7 @@
     // Co-op Run is for up to four bats: with more people in the room it can't be picked
     const coopTab = document.querySelector('[data-game="coop"]');
     if (edit && !coop && n > MAX_COOP) coopTab.disabled = true;
-    $('coop-tab-note').textContent = !coop && n > MAX_COOP ? 'Up to 4 bats' : 'Fly together!';
+    $('coop-tab-note').textContent = !coop && n > MAX_COOP ? 'Up to 4 bats' : 'Fly together';
     $('first-label').textContent = pick.rule === 'survivor' ? 'Rounds to win' : 'Bites to win';
     $('battle-mode').hidden = $('arena-pick').hidden = $('first-row').hidden = $('powers-row').hidden = coop;
     $('variant-row').hidden = $('variant-desc').hidden = $('monster-row').hidden = $('map-row').hidden = $('map-desc').hidden = !coop;
@@ -2713,7 +2714,7 @@
     const guest = room?.role === 'guest';
     $('duel-start').hidden = guest;
     const need = coop ? 1 : 2;
-    $('start-text').textContent = coop ? "Let's Fly!" : "Let's Fight!";
+    $('start-text').textContent = coop ? "Fly together" : "Begin";
     $('duel-start').disabled = total < need;
     // only says something when there's something to do (or wait for)
     // a guest who stepped out of a match (net.js) is told why they're waiting
@@ -2965,7 +2966,7 @@
     window.EchoDuel?.setView(v);
     window.EchoCoop?.setView(v);
     document.querySelectorAll('[data-view]').forEach((b) => { b.classList.toggle('on', b.dataset.view === v); b.setAttribute('aria-pressed', String(b.dataset.view === v)); });
-    $('pause-view').textContent = v === '3d' ? 'Switch to 2D view' : 'Switch to 3D view';
+    $('pause-view').textContent = v === '3d' ? 'Flat view' : '3D view';
   }
   document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
   $('pause-view').addEventListener('click', () => { setView(store.get('echo-view') === '2d' ? '3d' : '2d'); resume(); });
@@ -2981,6 +2982,7 @@
 
   // Used by the online rooms (net.js)
   window.EchoGame = {
+    enter: enterGame,
     startDuel, startCoop, showEnd: (r, o) => (duelCfg.coop ? endCoop(r, o) : endDuel(r, o)), showOverlay, toLobby,
     // is this device showing a match (playing it or on its end screen)?
     get inMatchView() { return mode === 'duel' && state === 'duel'; },
@@ -2990,7 +2992,7 @@
     // Explore: which cave is next, and the stars earned across all three
     const n = window.ECHO_LEVELS.length, next = Math.min(n - 1, store.get('echo-caves-next') || 0);
     const stars = window.ECHO_LEVELS.reduce((t, _, i) => t + (store.get('echo-caves-best-' + i) || 0), 0);
-    $('best-cave').textContent = stars ? `Cave ${next + 1} of ${n} · ${stars}/${n * 3} ★` : `${n} caves to explore`;
+    $('best-cave').textContent = stars ? `Cave ${next + 1} of ${n}, ${stars} of ${n * 3} stars` : 'Three caves to explore';
     const run = store.get('echo-caves-run-best');
     $('best-run').textContent = run ? `Best ${run} m` : 'Endless side-scroller';
   }

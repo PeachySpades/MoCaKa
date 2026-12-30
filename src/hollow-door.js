@@ -6,12 +6,13 @@
   const btn = document.getElementById('hollow-button');
   let frame = null;
   const close = () => { if (!frame) return; frame.remove(); frame = null; document.body.classList.remove('in-hollow'); btn.focus({ preventScroll: true }); };
-  btn.addEventListener('click', () => {
+  const open = () => {
     if (frame) return;
     frame = document.createElement('iframe');
     frame.id = 'hollow-frame'; frame.title = 'The Hollow'; frame.allow = 'fullscreen; autoplay; gamepad'; frame.src = 'hollow.html';
     document.body.append(frame); document.body.classList.add('in-hollow');
     frame.addEventListener('load', () => frame?.contentWindow?.focus());
-  });
+  };
+  btn.addEventListener('click', () => (window.EchoShell ? window.EchoShell.go(open) : open()));
   addEventListener('message', (e) => { if (frame && e.source === frame.contentWindow && e.data === 'hollow-leave') close(); });
 })();

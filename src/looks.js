@@ -27,6 +27,7 @@
   ];
   // named colour schemes: body, wing, belly
   const SCHEMES = [
+    ['dusk', 'Dusk', '#5b4668', '#6a4258', '#a48c9c'],   // Moka's own colours
     ['moonlight', 'Moonlight', '#8b6cff', '#6a4fe0', '#d9c8ff'],
     ['bubblegum', 'Bubblegum', '#ff7ad9', '#d94fb0', '#ffd0ec'],
     ['limefizz', 'Lime Fizz', '#9dff6a', '#56c23a', '#e6ffd0'],
@@ -80,7 +81,7 @@
   const KIND_HAT = { fruit: 'flower' };
   // the four seats: Mo violet, Ka pink, Ca green, Bo orange
   const PRESETS = [
-    { kind: 'classic', scheme: 'moonlight' },
+    { kind: 'classic', scheme: 'dusk' },
     { kind: 'fruit', scheme: 'bubblegum', hat: 'bow' },
     { kind: 'longear', scheme: 'limefizz' },
     { kind: 'crystal', scheme: 'sunset' },
@@ -890,6 +891,7 @@
   function draw2D(ctx, look, x, y, r, o = {}) {
     if (!look || !(r > 0)) return;
     const L = ready(look);
+    if (window.EchoMoka?.sprite(ctx, L, key(L), x, y, r, o)) return;
     const t = ctx.getTransform ? ctx.getTransform() : null;
     const scale = t ? Math.hypot(t.a, t.b) || 1 : 1;
     const px = r * scale, face = o.face < 0 ? -1 : 1;
@@ -992,6 +994,7 @@
     });
   }
   function rig3D(T, look) {
+    if (window.EchoMoka?.ready) { const k = window.EchoMoka.rig(ready(look)); if (k) return k; }
     const L = ready(look), S = KIND_SHAPE[L.kind];
     const ghost = L.kind === 'ghost', crystal = L.kind === 'crystal', glow = ghost || crystal;
     const mats = [];
