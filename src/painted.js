@@ -97,7 +97,7 @@
   // ---- Shared light and air ----------------------------------------------------
   const v3 = (x = 1, y = 1, z = 1) => ({ value: new T.Vector3(x, y, z) });
   const U = {
-    tLight: { value: null }, tBrush: { value: null }, uSize: { value: new T.Vector2(1, 1) }, uTime: { value: 0 }, uLava: { value: 0 }, uIce: { value: 0 },
+    tLight: { value: null }, tBrush: { value: null }, uSize: { value: new T.Vector2(1, 1) }, uOrg: { value: new T.Vector2(0, 0) }, uTime: { value: 0 }, uLava: { value: 0 }, uIce: { value: 0 },
     uLo: v3(), uMid: v3(), uHi: v3(), uAcc: v3(), uRock: v3(), uKey: v3(), uShade: v3(), uFog: v3(), uGlow: v3(), uAmb: { value: 0.5 },
     uFar: { value: new T.Vector2(15, 36) },
   };
@@ -109,10 +109,10 @@
   }
 
   const LIGHT = /* glsl */`
-    uniform sampler2D tLight, tBrush; uniform vec2 uSize, uFar; uniform float uTime, uAmb, uLava, uIce;
+    uniform sampler2D tLight, tBrush; uniform vec2 uSize, uOrg, uFar; uniform float uTime, uAmb, uLava, uIce;
     uniform vec3 uLo, uMid, uHi, uAcc, uRock, uKey, uShade, uFog, uGlow;
     // echo light at a floor point, its edge broken up like a dry brush. a: rock already heard here
-    vec4 echoAt(vec2 p, float ragged){ return texture2D(tLight, (p + (ragged - 0.5) * vec2(0.9, 0.7)) / uSize); }
+    vec4 echoAt(vec2 p, float ragged){ return texture2D(tLight, (p - uOrg + (ragged - 0.5) * vec2(0.9, 0.7)) / uSize); }
     // where the light from above falls: a warm pool in the middle of the cave, deep cool corners
     float poolAt(vec2 p, float ragged){
       vec2 q = (p / uSize - vec2(0.5, 0.46)) * vec2(1.0, uSize.y / uSize.x * 1.55);
@@ -124,10 +124,11 @@
   `;
 
   // Rock, ice, leaves: instance colour carries (how much of it has been heard, a tint 0..1, 1 = scenery outside the arena)
-  function kitMaterial(kind) {
+  // (side: the side-on caves of Explore, Cave Run and Co-op, where light lies in the x, -y plane)
+  function kitMaterial(kind, side = false) {
     return new T.ShaderMaterial({
       uniforms: U,
-      defines: kind === 'leaf' ? { LEAF: 1 } : kind === 'ice' ? { ICE: 1 } : kind === 'prop' ? { PROP: 1 } : kind === 'dark' ? { DARK: 1 } : {},
+      defines: { ...(kind === 'rock' ? {} : { [{ leaf: 'LEAF', ice: 'ICE', prop: 'PROP', dark: 'DARK' }[kind]]: 1 }), ...(side ? { SIDE: 1 } : {}) },
       side: kind === 'leaf' ? T.DoubleSide : T.FrontSide,
       vertexShader: /* glsl */`
         attribute vec4 tone;
@@ -173,11 +174,24 @@
           c *= 0.94 + 0.12 * vI.g;
           float sun = dot(N, normalize(vec3(-0.45, 0.80, 0.42)));
           float lit = smoothstep(-0.10, 0.62, sun + (b.r - 0.5) * 0.18);
+          #ifdef SIDE
+            vec2 at = vec2(vW.x, -vW.y); vec4 e = echoAt(at + vec2(N.x, -N.y) * 0.35, b.r);
+            float pool = 0.0, out_ = 0.0, open_ = texture2D(tLight, (at - uOrg) / uSize).a;
+          #else
           vec4 e = echoAt(vW.xz + N.xz * 0.45, b.r);
           float pool = poolAt(vW.xz, b.r), out_ = vI.b;
+          #endif
           vec3 L = mix(uShade * 0.62, uKey, lit) * (uAmb + 0.62 * pool * (1.0 - out_) + 0.10 * out_);
           L += e.rgb * (0.35 + 0.95 * lit) * (1.0 - out_);
-          L *= 0.46 + 0.54 * smoothstep(-0.05, 0.75, vY);                            // the foot of the rock sits in shadow
+          #ifdef SIDE
+            #if !defined(LEAF) && !defined(PROP)
+              // the slice through solid rock: painted at its lip, sinking into ink further in
+              L *= mix(0.16, 1.0, smoothstep(0.04, 0.42, open_ + 0.16 * (b.r - 0.5) + 0.10 * (big - 0.5))) * (0.80 + 0.45 * smoothstep(0.3, 0.9, N.y)) * smoothstep(-2.6, -0.4, vW.z + 0.5 * N.y);
+            #endif
+                      #else
+          L *= 0.46 + 0.54 * smoothstep(-0.05, 0.75, vY);
+          #endif
+                                     // the foot of the rock sits in shadow
           #ifdef ICE
             c = c * vec3(0.80, 0.88, 0.95);
             L += uShade * 0.26 * (1.0 - lit);                                          // light passes through ice
@@ -191,7 +205,12 @@
           c *= L * 1.12;
           c += uGlow * vC * uLava * (1.0 - smoothstep(0.0, 0.62, vY)) * (1.0 - lit * 0.5) * 0.95;    // lit from below by lava
           float seen = vI.r;
-          c = mix(uLo * 0.5, c, smoothstep(0.0, 0.55, seen));
+          #ifdef SIDE
+            c = mix(uLo * 0.30, c, smoothstep(0.02, 0.42, max(e.r, max(e.g, e.b)) + (b.r - 0.5) * 0.10));
+          #else
+            c = mix(uLo * 0.5, c, smoothstep(0.0, 0.55, seen));
+            c = mix(c, uFog * 1.25, 0.72 * smoothstep(-2.0, -15.0, vW.y));             // Open Sky's islands sink into blue air
+          #endif
           gl_FragColor = vec4(air(c, vD, vW.y), 1.0);
         }`,
     });
@@ -228,6 +247,25 @@
           gl_FragColor = vec4(air(c, vD, 0.0), 1.0);
         }`,
     });
+  }
+
+  // the far wall of the side-on caves: paler, cooler and softer than the rock in front
+  function backMaterial() {
+    return new T.ShaderMaterial({ uniforms: U,
+      vertexShader: 'varying vec3 vW, vI; void main(){ vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; vI = instanceColor; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: LIGHT + /* glsl */`
+        varying vec3 vW, vI;
+        void main(){
+          vec2 p = vW.xy; vec3 a = texture2D(tBrush, p * vec2(0.075, 0.12)).rgb, b = texture2D(tBrush, p * 0.21 + 0.3).rgb; float big = texture2D(tBrush, p * 0.024 + 0.4).g;
+          float strata = texture2D(tBrush, vec2(p.x * 0.012, p.y * 0.075)).g, t = 0.42 * a.r + 0.16 * b.r + 0.35 * big + 0.30 * (strata - 0.5);
+          vec3 c = mix(uLo * 0.95, uMid, smoothstep(0.34, 0.54, t)); c = mix(c, uHi * 0.85, smoothstep(0.56, 0.74, t) * 0.55);
+          c = mix(c, uAcc * 0.85, smoothstep(0.56, 0.66, big + 0.2 * (a.r - 0.5)) * 0.4);
+          c = mix(c, uFog * 1.5, 0.42);                                       // air between here and there
+          vec2 at = vec2(vW.x, -vW.y); vec4 e = echoAt(at, b.r);
+          vec3 L = uShade * uAmb * 1.05 + e.rgb * 0.95; L *= 0.42 + 0.58 * smoothstep(0.35, 1.0, e.a);
+          c *= L * 1.12;
+          gl_FragColor = vec4(mix(uLo * 0.30, c, smoothstep(0.03, 0.60, max(e.r, max(e.g, e.b)) + (b.r - 0.5) * 0.16)), 1.0);
+        }` });
   }
 
   // Open Sky: banks of painted cloud far below
@@ -326,7 +364,7 @@
   }
 
   window.EchoPaint = {
-    PAL, U, loadKit, brush, setPalette, kitMaterial, floorMaterial, cloudMaterial, Frame,
+    PAL, U, loadKit, brush, setPalette, kitMaterial, floorMaterial, backMaterial, cloudMaterial, Frame,
     get kit() { return geos; },
     whenKit(f) { if (geos) f(); else onKit.push(f); },
   };

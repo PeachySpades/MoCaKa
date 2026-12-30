@@ -1112,7 +1112,9 @@
       ctx.globalAlpha = 1;
     }
 
-    // Walls: the faces that touch open air get glowing neon edges, in both views
+    // Walls: the faces that touch open air get glowing neon edges (on painted rock only a
+    // faint warm line, so the edge you can bump into stays readable)
+    const soft = in3d && window.EchoCave3D.painted;
     ctx.lineCap = 'round';
     for (let ty = ty0; ty <= ty1; ty++) {
       for (let tx = tx0; tx <= tx1; tx++) {
@@ -1126,6 +1128,11 @@
         for (let i = 0; i < 4; i++) {
           if (!open[i]) continue;
           const [x0, y0, x1, y1] = edges[i];
+          if (soft) {
+            ctx.strokeStyle = `rgba(255, 234, 204, ${a * 0.2})`; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+            continue;
+          }
           ctx.strokeStyle = `rgba(${COL.wall}, ${a * 0.22})`;
           ctx.lineWidth = 7;
           ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();

@@ -575,8 +575,7 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     }
     lightData = new Uint8Array(n * 4); lightRaw = new Float32Array(n * 4);
     lightTex = new T.DataTexture(lightData, arena.w, arena.h, T.RGBAFormat); lightTex.magFilter = lightTex.minFilter = T.LinearFilter; lightTex.needsUpdate = true;
-    P3.U.tLight.value = lightTex; P3.U.tBrush.value = P3.brush(); P3.U.uSize.value.set(arena.w, arena.h);
-    const fl = new T.Mesh(new T.PlaneGeometry(arena.w, arena.h).rotateX(-Math.PI / 2).translate(arena.w / 2, 0, arena.h / 2), P3.floorMaterial(false));
+    P3.U.tLight.value = lightTex; P3.U.tBrush.value = P3.brush(); const fl = new T.Mesh(new T.PlaneGeometry(arena.w, arena.h).rotateX(-Math.PI / 2).translate(arena.w / 2, 0, arena.h / 2), P3.floorMaterial(false));
     const around = new T.Mesh(new T.PlaneGeometry(arena.w + 60, arena.h + 50).rotateX(-Math.PI / 2).translate(arena.w / 2, -0.05, arena.h / 2), P3.floorMaterial(true));
     const sky = new T.Mesh(new T.PlaneGeometry(220, 160).rotateX(-Math.PI / 2).translate(arena.w / 2, -16, arena.h / 2), P3.cloudMaterial());
     g.add(fl, around, sky); scene.add(g);
@@ -673,6 +672,7 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     const set = open ? 'sky' : palOf(style); paintedSet(set);
     for (const n in A.sets) A.sets[n].visible = n === set;
     A.fl.visible = !open && lavaAmt < 0.99; A.around.visible = !open; A.sky.visible = open;
+    U.tLight.value = lightTex; U.uSize.value.set(w, h); U.uOrg.value.set(0, 0); U.uFar.value.set(15, 36);
     U.uTime.value = clock; U.uIce.value = th ? th.ice : 0; U.uLava.value = lavaAmt;
     const wood = have(BLOCKS[set]), cnt = {}; for (const n in A.dyn) cnt[n] = 0;
     for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
@@ -1346,6 +1346,73 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     return true;
   }
 
+  // the painted side-on cave: sculpted blocks along every edge of the rock, one dark mass
+  // behind them, and a pale far wall.  Same tiles, same reveal rules as the plain blocks.
+  const SIDE = {
+    stone: { rock: ['block_a', 'block_b', 'block_c'], floor: ['grass', 'fern', 'toadstools', 'grass', 'crystals'], ceil: ['vines', 'icicle', 'vines'] },
+    grotto: { rock: ['ice_a', 'block_b', 'ice_b', 'block_a'], floor: ['ice_a', 'crystals', 'ice_b'], ceil: ['icicle'] },
+    lava: { rock: ['block_a', 'basalt_b', 'block_c'], floor: ['boulder', 'spire_b'], ceil: ['icicle'] },
+  };
+  const SIDE_MAX = { rock: 900, deco: 220 };
+  function sideInit(c) {
+    if (c.side) return c.side;
+    const mats = {}, mat = (n) => { const k = LEAFY.test(n) ? 'leaf' : ICY.test(n) ? 'ice' : PROPS.test(n) ? 'prop' : /^basalt/.test(n) ? 'dark' : 'rock'; return (mats[k] = mats[k] || P3.kitMaterial(k, true)); };
+    const mesh = (geo, m, n) => { const o = instanced(geo, m, n); o.instanceMatrix.setUsage(T.DynamicDrawUsage); o.instanceColor.setUsage(T.DynamicDrawUsage); o.count = 0; c.scene.add(o); return o; };
+    const S = { rock: {}, deco: {}, tex: null, data: null, w: 0, h: 0 };
+    for (const k in SIDE) { for (const n of have(SIDE[k].rock)) S.rock[n] = S.rock[n] || mesh(P3.kit[n], mat(n), SIDE_MAX.rock); for (const n of [...SIDE[k].floor, ...SIDE[k].ceil]) if (P3.kit[n]) S.deco[n] = S.deco[n] || mesh(P3.kit[n], mat(n), SIDE_MAX.deco); }
+    // deep rock is a plain slab per tile: it is all in shadow
+    const bg = new T.BoxGeometry(1, 1, CAVE_DEPTH).translate(0.5, -0.5, -CAVE_DEPTH / 2 - 0.06), n = bg.attributes.position.count;
+    bg.setAttribute('tone', new T.BufferAttribute(new Float32Array(n * 4).fill(0.36), 4));
+    S.mass = mesh(bg, mat('block_a'), CAVE_POOL);
+    S.back = mesh(new T.PlaneGeometry(1.02, 1.02).translate(0.5, -0.5, -CAVE_DEPTH), P3.backMaterial(), CAVE_POOL);
+    P3.U.tBrush.value = P3.brush();
+    return (c.side = S);
+  }
+  const sideAll = (S) => [S.mass, S.back, ...Object.values(S.rock), ...Object.values(S.deco)];
+  function paintSide(c, v, x0, x1, y0, y1, solidAt, echo, lava, ice) {
+    const S = sideInit(c), L = v.level, U = P3.U, kind = lava > 0.5 ? 'lava' : ice > 0.5 ? 'grotto' : 'stone', P = SIDE[kind], rocks = have(P.rock);
+    P3.setPalette(kind, kind, 0);
+    const w = x1 - x0 + 3, h = y1 - y0 + 3;     // one tile of margin all round
+    if (S.w !== w || S.h !== h) { S.tex?.dispose(); S.w = w; S.h = h; S.data = new Uint8Array(w * h * 4); S.tex = new T.DataTexture(S.data, w, h, T.RGBAFormat); S.tex.magFilter = S.tex.minFilter = T.LinearFilter; }
+    const all = sideAll(S); for (const m of all) m.count = 0;
+    const add = (m, a, tint) => { m.setColorAt(m.count, tmpC.setRGB(Math.min(1, a), tint, 0)); m.setMatrixAt(m.count++, tmpM); };
+    // echo light: warm at heart, washed with the echo's own colour
+    const er = 1.0 + (echo[0] - 1.0) * 0.38, eg = 0.92 + (echo[1] - 0.92) * 0.38, eb = 0.82 + (echo[2] - 0.82) * 0.38;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const tx = x0 - 1 + i, ty = y0 - 1 + j, o = (j * w + i) * 4, inside = tx >= 0 && ty >= 0 && tx < L.w && ty < L.h, a = inside ? Math.max(L.lit[ty * L.w + tx], v.near(tx + 0.5, ty + 0.5)) : 0, solid = solidAt(tx, ty), q = Math.min(1, a) * 235;
+      S.data[o] = q * er; S.data[o + 1] = q * eg; S.data[o + 2] = q * eb; S.data[o + 3] = solid ? 0 : 255;
+      if (!inside) continue;
+      // (a ring of unlit tiles round the light is laid too, so light dies away smoothly instead of at a tile's edge)
+      if (a < 0.02) { let near = false; for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) { const X = tx + dx, Y = ty + dy; if (X >= 0 && Y >= 0 && X < L.w && Y < L.h && Math.max(L.lit[Y * L.w + X], v.near(X + 0.5, Y + 0.5)) > 0.02) { near = true; break; } } if (!near) continue; }
+      const hs = tileHash(tx, ty), h2 = tileHash(tx, ty, 5);
+      if (!solid) { if (S.back.count < CAVE_POOL) { tmpM.makeTranslation(tx, -ty, 0); add(S.back, a, h2); } continue; }
+      const up = !solidAt(tx, ty - 1), down = !solidAt(tx, ty + 1), side = !solidAt(tx - 1, ty) || !solidAt(tx + 1, ty);
+      if (up || down || side) {
+        const m = S.rock[rocks[Math.floor(hs * rocks.length) % rocks.length]];
+        // slabs run level; under a ceiling the piece hangs upside down
+        if (m.count < SIDE_MAX.rock) {
+          const flip = down && !up;
+          pE.set(flip ? Math.PI : 0, Math.floor(h2 * 4) * Math.PI / 2, 0); tmpM.compose(pP.set(tx + 0.5, flip ? -ty : -ty - 1, -0.55), pQ.setFromEuler(pE), pS.set(1.05, 1.0, 1.05)); add(m, a, h2);
+        }
+        tmpM.makeScale(1, 1, 0.5).setPosition(tx, -ty, -1.05); if (S.mass.count < CAVE_POOL) add(S.mass, a, h2);
+      } else if (S.mass.count < CAVE_POOL) { tmpM.makeTranslation(tx, -ty, 0); add(S.mass, a, h2); }
+      // growth on ledges and under ceilings
+      const grow = (list, dir) => {
+        const h3 = tileHash(tx, ty, 9), name = list[Math.floor(h3 * list.length) % list.length], m = S.deco[name]; if (!m || m.count >= SIDE_MAX.deco) return;
+        const sc = (name === 'grass' ? 0.55 : name === 'fern' ? 0.62 : name === 'toadstools' ? 0.72 : name === 'vines' ? 0.75 : name === 'icicle' ? 0.8 : name === 'crystals' ? 0.42 : name === 'boulder' ? 0.4 : 0.3) * (0.75 + 0.5 * h2);
+        const vine = name === 'vines';
+        pE.set(dir < 0 && !vine && name !== 'icicle' ? Math.PI : 0, vine ? 0 : h3 * 40, dir < 0 && name === 'icicle' ? 0 : (h2 - 0.5) * 0.3);
+        tmpM.compose(pP.set(tx + 0.2 + 0.6 * h3, dir > 0 ? -ty - 0.03 : -ty - 1 + (name === 'icicle' ? -0.75 * sc : 0.05), vine ? -0.25 : -0.35 - 0.9 * h2), pQ.setFromEuler(pE), pS.set(sc, sc, sc)); add(m, a, h2);
+      };
+      if (up && hs < 0.34) grow(P.floor, 1);
+      if (down && hs > 0.80 && !v.noCeilDecor) grow(P.ceil, -1);
+    }
+    S.tex.needsUpdate = true;
+    U.tLight.value = S.tex; U.uSize.value.set(w, h); U.uOrg.value.set(x0 - 1, y0 - 1); U.uFar.value.set(90, 200); U.uLava.value = 0; U.uIce.value = 0; U.uTime.value = v.clock;
+    for (const m of all) { m.visible = m.count > 0; if (m.visible) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
+    const b = U.uLo.value; c.scene.background.setRGB(b.x * 0.30, b.y * 0.30, b.z * 0.30);
+  }
+
   // the same hash for a tile every frame, so ledge decorations never flicker
   const tileHash = (x, y, k = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
 
@@ -1358,7 +1425,9 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     const { W: w, H: h, PX: px, level: L, clock } = v;
     if (canvas.style.display === 'none') canvas.style.display = '';
     const c = cave;
-    if (c.W !== w || c.H !== h) { c.W = w; c.H = h; renderer.setSize(w, h, false); }
+    const paint = !!(P3 && P3.kit); if (paint && !frame) { frame = new P3.Frame(renderer); c.W = 0; }
+    if (frame && frame.watch(h)) c.W = 0;
+    if (c.W !== w || c.H !== h || W) { c.W = w; c.H = h; W = 0; if (frame) renderer.setPixelRatio(frame.ratio(h)); renderer.setSize(w, h, false); }
     // a cave theme (Co-op Explore's crystal, lava and ice caves) recolours the stone, the light,
     // the crystals and the motes; lava glows along the floors and ice glints on them
     const th = v.theme || null;
@@ -1393,7 +1462,8 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
       mesh.setMatrixAt(n, tmpM.compose(p, q, s));
       mesh.setColorAt(n, tmpC.setRGB(r, g, b));
     };
-    for (let ty = ty0; ty <= ty1; ty++) {
+    if (paint) paintSide(c, v, tx0, tx1, ty0, ty1, solidAt, echo, lava, ice);
+    else for (let ty = ty0; ty <= ty1; ty++) {
       for (let tx = tx0; tx <= tx1; tx++) {
         const k = ty * L.w + tx, solid = L.grid[k] === 1;
         const a = Math.max(L.lit[k], v.near(tx + 0.5, ty + 0.5));
@@ -1536,11 +1606,18 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     c.cam.lookAt(c.cam.position.x, c.cam.position.y, 0);
     c.cam.setViewOffset(w, h, 0, up * px, w, h);
     c.cam.updateProjectionMatrix();
-    renderer.render(c.scene, c.cam);
+    if (paint) {
+      c.cam.updateMatrixWorld();
+      const see = [], add = (g, vis) => { if (!vis || see.length >= 8) return; tmpV.set(g.position.x, g.position.y, g.position.z).project(c.cam); see.push({ x: (tmpV.x + 1) / 2, y: (tmpV.y + 1) / 2, r: 0.75 * g.scale.x * px / h }); };
+      if (v.bats) c.team.forEach((r) => add(r.g, r.g.visible)); else add(rig.g, rig.g.visible);
+      for (const hz of v.hazards || []) if (hz.fall || hz.wob) add({ position: { x: hz.x, y: -hz.y - 0.3, z: 0 }, scale: { x: 1 } }, true);
+      frame.render(c.scene, c.cam, see);
+    } else renderer.render(c.scene, c.cam);
     return true;
   }
 
   window.EchoCave3D = {
+    get painted() { return !!(P3 && P3.kit); },
     get supported() { return init(); },
     render: renderCave,
     reset() {
