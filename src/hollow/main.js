@@ -59,6 +59,7 @@ const ui = new UI(store);
 const input = new Input(canvas, ui);
 ui.bindInput(input, isTouch);
 document.body.classList.toggle('coarse', isTouch);
+if (window.EchoPrefs?.pad) Object.assign(window.EchoPrefs.pad, { 1: 'KeyE', 2: 'KeyQ', 3: 'KeyV', 4: 'KeyC', 5: 'Space', 8: 'KeyJ' });
 
 // ---------------------------------------------------------------------------
 async function load() {
@@ -157,8 +158,8 @@ function start() {
   G.sound.start();
   // Moka wakes with a small squeak of their own: the first look at the cave
   G.wake = 0.9;
-  ui.toast('Squeak to see', 4);
-  ui.hint(isTouch ? 'Tap SQUEAK. Drag left to fly, right to look.' : 'Click to capture the mouse. F or click to squeak, hold for a long call.', 8);
+  ui.toast('Call out to see', 4);
+  ui.hint(ui.controls(), 9);
   ui.objective('Find the three singing stones');
   ui.setCam(G.rig.mode);
 }
@@ -274,6 +275,11 @@ function tick(dt) {
     bat.events.length = 0;
     // a charged call shows a meter
     ui.charge(input.squeakCharge());
+    // is there rock to hold, or something to bite, right here?
+    if ((G.ctxT = (G.ctxT || 0) - dt) <= 0) {
+      G.ctxT = 0.12; const p = bat.pos, fly = bat.state === 'fly';
+      ui.context({ grab: fly && bat.speed < 7 && G.field.dist(p.x, p.y, p.z) > -1.3, hang: !fly, bite: creatures.near?.(p, 2.6) });
+    }
     if (G.wake > 0 && (G.wake -= dt) <= 0) squeak('chirp');
     if (G.hitT > 0) G.hitT -= dt;
   }
