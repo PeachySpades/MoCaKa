@@ -315,5 +315,75 @@
    3,
    9
   ]
+ },
+ "extras": {
+  "file": "moka2_extras.glb",
+  "attach_bone": "head",
+  "space": "rest-pose model space of moka2.glb; parent each mesh to the head joint with Object3D.attach() while the skeleton is in bind pose (after the same 1.24 root scale if you apply it to both)",
+  "hat": [
+   "crown",
+   "cap",
+   "wizard",
+   "tophat",
+   "party",
+   "pirate",
+   "beanie",
+   "bow",
+   "headphones",
+   "flower",
+   "horns",
+   "halo",
+   "viking",
+   "chef",
+   "propeller"
+  ],
+  "face": [
+   "glasses",
+   "shades",
+   "goggles",
+   "monocle",
+   "mask",
+   "bandana",
+   "mustache",
+   "blush",
+   "eyepatch"
+  ],
+  "materials": {
+   "acc": "felt/fabric, vertex colour",
+   "acc_metal": "brass/steel",
+   "acc_glow": "soft emissive (halo)",
+   "acc_glass": "tinted lens, blended",
+   "acc_blush": "translucent cheek"
+  },
+  "tris": {
+   "crown": 700,
+   "cap": 340,
+   "wizard": 656,
+   "tophat": 484,
+   "party": 358,
+   "pirate": 544,
+   "beanie": 662,
+   "bow": 408,
+   "headphones": 960,
+   "flower": 525,
+   "horns": 360,
+   "halo": 448,
+   "viking": 908,
+   "chef": 960,
+   "propeller": 327,
+   "glasses": 756,
+   "shades": 916,
+   "goggles": 1156,
+   "monocle": 408,
+   "mask": 424,
+   "bandana": 628,
+   "mustache": 288,
+   "blush": 208,
+   "eyepatch": 444
+  },
+  "notes": {
+   "propeller": "blades are in the same mesh; spin the whole hat's top in code if wanted",
+   "halo": "floats above the head"
+  }
  }
 }
