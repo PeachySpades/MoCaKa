@@ -61,14 +61,17 @@ SIDES = (("L", 1), ("R", -1))
 JAW_MAX = 22.0
 FOLD = dict(down=86, back=4, roll=10, elbow=130, fore_up=30, f4=125, f5=108, fdroop=-40)   # tight roost fold (fold_t3 variant 5)
 
-def wing_pose(P, R, S, s, raise_=0.0, sweep=0.0, twist=0.0, elbow=0.0, wrist=0.0, spread=0.0, droop=0.0, thumb=0.0, fold=0.0, cup=0.0):
+def wing_pose(P, R, S, s, raise_=0.0, sweep=0.0, twist=0.0, elbow=0.0, wrist=0.0, spread=0.0, droop=0.0, thumb=0.0, fold=0.0, cup=0.0, sym=0.0):
     """raise_: shoulder elevation (deg, + up). sweep: + forward. twist: + leading edge down.
     elbow/wrist: + fold back. spread: + fingers fan apart. droop: fingertips down. fold: 0..1 full roost fold. cup: fingers curl down."""
     up_axis = Vector((0, -s, 0)); fwd_axis = Vector((0, 0, -s))
     P.rot(R, "upper." + S, up_axis, raise_ * (1 - fold) - FOLD["down"] * fold)
     P.rot(R, "upper." + S, fwd_axis, sweep * (1 - fold) - FOLD["back"] * fold)
-    P.rot(R, "upper." + S, Vector((s, 0, 0)), FOLD["roll"] * fold)
-    P.rot(R, "upper." + S, Vector((s, 0, 0)), twist)
+    # pitch roll: a mirrored rotation about X is the same rotation, so a symmetric pose uses +X on both sides.
+    # sym=1 (inverted roost clips) does that; sym=0 keeps the original per-side axis the shipped clips were tuned on.
+    rx = Vector((math.copysign(1.0, sym), 0, 0)) if sym else Vector((s, 0, 0))
+    P.rot(R, "upper." + S, rx, FOLD["roll"] * fold)
+    P.rot(R, "upper." + S, rx, twist)
     # elbow: forearm folds back towards the body (around the vertical)
     P.rot(R, "fore." + S, fwd_axis, -elbow * (1 - fold) + FOLD["elbow"] * fold)
     P.rot(R, "fore." + S, up_axis, FOLD["fore_up"] * fold)

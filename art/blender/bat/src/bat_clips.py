@@ -71,7 +71,7 @@ def compose(R, fn, f, frames, loop):
     for S, s in SIDES:
         w = {k: g(c, k) + g(c, k + "_" + S) for k in WKEYS}
         if any(abs(v) > 1e-6 for v in w.values()):
-            A.wing_pose(P, R, S, s, **w)
+            A.wing_pose(P, R, S, s, sym=g(c, "fold_sym"), **w)
     return P
 
 def make(R, fn, frames, loop):
@@ -157,7 +157,7 @@ def clips():
 
     # ---- on surfaces (inverted: soles 0.37 above the origin) ---------------
     def hang(f):
-        return merge(breathe(f, 45), {"inv": 1, "fold": 1, "legs": 0, "toes": 30, "head_y": 22 * math.sin(2 * math.pi * f / 90) * ss(10, 30, f % 90) * ss(88, 70, f % 90) if False else 18 * wave(f, 90, .05),
+        return merge(breathe(f, 45), {"inv": 1, "fold": 1, "fold_sym": -1, "legs": 0, "toes": 30, "head_y": 22 * math.sin(2 * math.pi * f / 90) * ss(10, 30, f % 90) * ss(88, 70, f % 90) if False else 18 * wave(f, 90, .05),
                                       "head_p": -6, "ear_droop": .2, "blink": blink_at(f, [38, 76]),
                                       "flick_L": 18 * blink_at(f, [20], 6), "flick_R": 14 * blink_at(f, [58], 6), "look_y": 6 * wave(f, 90, .05)})
     C["hang"] = (90, True, hang)
@@ -170,7 +170,7 @@ def clips():
 
     def sleep(f):
         b = wave(f, 60)
-        return {"inv": 1, "fold": 1, "raise_": -8, "sweep": 14, "twist": -18, "elbow": -10, "curl": 18 + 2 * b, "chest": 2.2 * b, "lift": .003 * b,
+        return {"inv": 1, "fold": 1, "fold_sym": -1, "twist_L": 38, "twist_R": 38, "raise_": -8, "sweep": 14, "twist": -18, "elbow": -10, "curl": 18 + 2 * b, "chest": 2.2 * b, "lift": .003 * b,
                 "head_p": 26, "blink": 1, "ear_droop": .9 + .05 * b, "toes": 30, "flick_R": 10 * blink_at(f, [84], 8), "face_asym": 0}
     C["sleep"] = (120, True, sleep)
 
@@ -211,7 +211,7 @@ def clips():
     def hang_grab(f):
         # arrives upright under a ceiling, flips feet-first and ends in the hang pose (root 180 about Y)
         t = f / 19.0; flip = ss(.15, .75, t)
-        return {"flipx": 180 * flip, "spin": 0, "yaw": 180 * ss(.45, 1.0, t), "inv": 0,
+        return {"flipx": 180 * flip, "spin": 0, "yaw": 180 * ss(.45, 1.0, t), "inv": 0, "fold_sym": -1,
                 "lift": HANG_LIFT * ss(.4, 1, t), "legs": env(f, [(0, -20), (6, -60), (12, -10), (19, 0)]), "toes": 30,
                 "raise_": env(f, [(0, 20), (5, 45), (10, 10), (16, 0)]) * (1 - ss(11, 18, f)), "sweep": 20 * (1 - flip),
                 "fold": ss(11, 19, f), "head_p": env(f, [(0, 0), (6, -20), (12, 8), (19, -6)]), "ear_flat": .5 * math.sin(math.pi * t),
