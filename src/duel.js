@@ -83,6 +83,7 @@
     ghost: { label: 'GHOST', rgb: '214, 196, 255', name: 'Ghost', desc: 'Fly through cave walls for 5 seconds, half see-through', special: true },
   };
   const POWER_TYPES = Object.keys(POWERS);
+  for (const t of POWER_TYPES) POWERS[t].rgb = window.EchoHud.mute(POWERS[t].rgb, 0.7);   // (colours that belong in a cave)
   const POWER_ICONS = { mega: '📣', speed: '⚡', shield: '🛡️', frenzy: '🎶', fire: '🔥', thunder: '🌩️', freeze: '❄️', tornado: '🌪️', ghost: '👻' };
   const toHex = (rgb) => '#' + rgb.split(',').map((v) => (+v).toString(16).padStart(2, '0')).join('');
   const POWER_LIST = POWER_TYPES.map((id) => ({ id, name: POWERS[id].name, desc: POWERS[id].desc, color: toHex(POWERS[id].rgb), icon: POWER_ICONS[id], special: !!POWERS[id].special }));
@@ -113,15 +114,15 @@
   const TORNADO_LIFE = 4.5, TORNADO_SPEED = 2.4, TORNADO_PULL = 3.6, TORNADO_CORE = 0.65, TORNADO_STUN = 1.6;
   const GHOST_TIME = 5;
   const BATS = [
-    { name: 'Mo', color: '#8b6cff', rgb: '139, 108, 255' },
-    { name: 'Ka', color: '#ff7ad9', rgb: '255, 122, 217' },
-    { name: 'Ca', color: '#9dff6a', rgb: '157, 255, 106' },
-    { name: 'Bo', color: '#ffb347', rgb: '255, 179, 71' },
+    { name: 'Mo', color: '#a993d6', rgb: '169, 147, 214' },
+    { name: 'Ka', color: '#d98aa8', rgb: '217, 138, 168' },
+    { name: 'Ca', color: '#a9c47c', rgb: '169, 196, 124' },
+    { name: 'Bo', color: '#e0a862', rgb: '224, 168, 98' },
     // seats 5-8 (big battles: CPUs or friends online)
-    { name: 'Zu', color: '#3fe0ff', rgb: '63, 224, 255' },
-    { name: 'Ri', color: '#ff5257', rgb: '255, 82, 87' },
-    { name: 'Pi', color: '#fff04d', rgb: '255, 240, 77' },
-    { name: 'Lu', color: '#f4f1ff', rgb: '244, 241, 255' },
+    { name: 'Zu', color: '#74c2c9', rgb: '116, 194, 201' },
+    { name: 'Ri', color: '#d0685e', rgb: '208, 104, 94' },
+    { name: 'Pi', color: '#e3d489', rgb: '227, 212, 137' },
+    { name: 'Lu', color: '#e6e0d6', rgb: '230, 224, 214' },
   ];
   const MAX_BATS = BATS.length, MAX_LOCAL = 4;
   // Big battles (more than 4 bats) stretch the arena by BIG_COLS columns and
@@ -612,7 +613,7 @@
   // A dash button for the single-player-per-device layouts, on touch screens
   const Prefs = window.EchoPrefs;
   // kept well above the bottom-right corner, where hosting badges like to sit
-  const dashButton = () => ({ x: W - 64, y: H - Math.max(124, H * 0.3), r: 42 });
+  const dashButton = () => window.EchoHud.buttons(W, H).main;
   const inDashButton = (cx, cy) => {
     if (localCount !== 1) return false;
     const rect = canvas.getBoundingClientRect(), b = dashButton();
@@ -622,14 +623,14 @@
   // While you hold a special power a smaller POWER button pops up above
   // BITE·DASH, so you can still bite (on computers BITE·DASH stays hidden,
   // since G bites; the power button shows up there too, with E)
-  const powerButton = () => { const b = dashButton(), r = 36; return { x: b.x, y: b.y - b.r - 14 - r, r }; };
+  const powerButton = () => { const b = window.EchoHud.buttons(W, H); return Prefs.touch ? b.up : { ...window.EchoHud.small(W, H, 3)[2] }; };
   const inPowerButton = (cx, cy) => {
     if (localCount !== 1) return false;
     const rect = canvas.getBoundingClientRect(), b = powerButton();
     return Math.hypot(cx - rect.left - b.x, cy - rect.top - b.y) < b.r + 6;
   };
   // JUMP: a smaller button to the left of BITE·DASH, a little lower (thumb arc)
-  const jumpButton = () => { const b = dashButton(), r = 29; return { x: b.x - b.r - 16 - r, y: b.y + 22, r }; };
+  const jumpButton = () => window.EchoHud.buttons(W, H).left;
   const inJumpButton = (cx, cy) => {
     if (localCount !== 1) return false;
     const rect = canvas.getBoundingClientRect(), b = jumpButton();
@@ -638,7 +639,7 @@
   const buttonsShown = () => localCount === 1 && countdown <= 0 && !guide && !spectating();
   const specialShown = () => buttonsShown() && !!localBat(0)?.held;
   const biteShown = () => buttonsShown() && Prefs.touch;
-  const actionShown = () => specialShown() || biteShown();
+  const actionShown = () => buttonsShown();
 
   // Touch zones: one player owns the screen, 2–3 split it into columns, 4 into quarters
   function zoneAt(clientX, clientY) {
@@ -2332,8 +2333,7 @@
   // ---- Render ------------------------------------------------------------
   let ctx, PX, ox, oy;
   // rounded, chunky type everywhere, like the menus
-  const FONT = '"Fredoka", "Nunito", system-ui, sans-serif';
-  const HEAD = FONT;
+  const Hud = window.EchoHud, FONT = Hud.TEXT, HEAD = Hud.HEAD;
   const X = (x) => ox + x * PX, Y = (y) => oy + y * PX;
 
   function glow(x, y, r, rgb, a) {
@@ -3188,70 +3188,27 @@
     ctx.restore();
   }
 
-  // The big BITE·DASH button, and above it the special power you hold
-  // (glowing when it's ready). The power button pops in with a little bounce.
+  // Bite is the main button, jump beside it, and a special power above them while one is held.
+  // With keys or a controller the same three shrink to small reminders that fade once ready.
   let specialSeen = null, specialPopAt = -1;
+  const near = (me, d) => bats.some((b) => b !== me && !b.out && !b.dead && Math.hypot(b.x - me.x, b.y - me.y) < d && (b.lit > 0.15 || b.stun > 0));
   function drawActionButton() {
-    const me = localBat(0);
-    if (!me) return;
-    if (biteShown()) { drawBiteButton(dashButton(), me); drawJumpButton(jumpButton(), me); }
+    const me = localBat(0); if (!me) return;
     if (me.held !== specialSeen) { specialSeen = me.held; specialPopAt = clock; }
+    if (biteShown()) { drawBiteButton(dashButton(), me); drawJumpButton(jumpButton(), me); }
+    else {
+      const S = Hud.small(W, H, 3), full = me.dashCd <= 0 && me.jumps >= JUMP_CHARGES, a = Hud.fade('duel-ready', full ? 'ready' : 'busy' + Math.floor(clock * 2), { hold: 1.2, rest: 0.4 });
+      if (a > 0) { drawBiteButton(S[0], me, a, Hud.keyFor('bite', 'G')); drawJumpButton(S[1], me, a, Hud.keyFor('jump', 'R')); }
+    }
     if (!specialShown()) return;
-    const bt = powerButton();
-    const u = Math.min(1, (clock - specialPopAt) / 0.35), pop = u < 1 ? 1 + Math.sin(u * Math.PI) * 0.35 - (1 - u) * 0.6 : 1;
-    ctx.save();
-    ctx.translate(bt.x, bt.y); ctx.scale(pop, pop); ctx.translate(-bt.x, -bt.y);
-    drawSpecialFace(bt, me);
-    ctx.restore();
+    const bt = powerButton(), u = Math.min(1, (clock - specialPopAt) / 0.35), pop = u < 1 ? 1 + Math.sin(u * Math.PI) * 0.22 - (1 - u) * 0.6 : 1;
+    ctx.save(); ctx.translate(bt.x, bt.y); ctx.scale(pop, pop); ctx.translate(-bt.x, -bt.y); drawSpecialFace(bt, me, Prefs.touch ? '' : Hud.keyFor('power', 'E')); ctx.restore();
   }
-  function drawSpecialFace(bt, me) {
-    const type = me.held, pw = type ? POWERS[type] : null, ready = !!pw && me.specialCd <= 0 && me.stun <= 0 && !me.dead;
-    const rgb = pw ? pw.rgb : '150, 130, 255', pulse = ready ? 0.5 + 0.5 * Math.sin(clock * 6) : 0;
-    if (ready) glow(bt.x, bt.y, bt.r * 2, rgb, 0.22 + 0.18 * pulse);
-    const g = ctx.createRadialGradient(bt.x - bt.r * 0.3, bt.y - bt.r * 0.4, bt.r * 0.1, bt.x, bt.y, bt.r);
-    g.addColorStop(0, pw ? `rgba(${rgb}, 0.5)` : 'rgba(120, 90, 235, 0.25)');
-    g.addColorStop(1, pw ? 'rgba(20, 14, 52, 0.8)' : 'rgba(36, 22, 92, 0.45)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(bt.x, bt.y, bt.r, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(bt.x, bt.y, bt.r, 0, Math.PI * 2);
-    glowStroke(pw ? `rgba(${rgb}, 0.95)` : 'rgba(150, 130, 255, 0.35)', 3, ready ? `rgba(${rgb}, 1)` : null, 1 + pulse);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (pw) {
-      drawIcon(type, bt.x, bt.y - bt.r * 0.14, bt.r * 0.42 * (1 + 0.06 * pulse), ready ? `rgb(${rgb})` : `rgba(${rgb}, 0.5)`);
-      const name = pw.name.toUpperCase();
-      ctx.font = `700 ${Math.round(bt.r * (name.length > 7 ? 0.22 : 0.27))}px ${FONT}`;
-      ctx.fillStyle = ready ? '#f4f1ff' : 'rgba(244, 241, 255, 0.5)';
-      ctx.fillText(name, bt.x, bt.y + bt.r * 0.52);
-    } else {
-      ctx.font = `700 ${Math.round(bt.r * 0.3)}px ${FONT}`;
-      ctx.fillStyle = 'rgba(244, 241, 255, 0.35)';
-      ctx.fillText('POWER', bt.x, bt.y);
-    }
-    // a timed power: the rim drains as its clock runs down, with the seconds left above
-    if (pw && TIMED_CD[type]) {
-      const left = me.heldLeft > 0 ? Math.min(1, me.heldLeft / TIMED_LIFE) : 1, going = me.heldLeft > 0;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(10, 8, 30, 0.75)'; ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.arc(bt.x, bt.y, bt.r + 5, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = going && me.heldLeft < 2.5 && Math.sin(clock * 16) > 0 ? '#ffffff' : `rgb(${rgb})`;
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(bt.x, bt.y, bt.r + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
-      ctx.lineCap = 'butt';
-      const txt = going ? `${Math.ceil(me.heldLeft)}s` : `${TIMED_LIFE}s`, fs = Math.round(bt.r * 0.3);
-      ctx.font = `700 ${fs}px ${FONT}`;
-      // the seconds sit to the left of the button, clear of the score pills up top
-      const tw = ctx.measureText(txt).width + fs * 0.9, ty = bt.y - bt.r * 0.55, tx = bt.x - bt.r - 9 - tw / 2;
-      ctx.fillStyle = 'rgba(10, 8, 30, 0.8)';
-      roundRect(tx - tw / 2, ty - fs * 0.65, tw, fs * 1.3, fs * 0.65); ctx.fill();
-      ctx.strokeStyle = `rgba(${rgb}, 0.9)`; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = '#f4f1ff';
-      ctx.fillText(txt, tx, ty + 1);
-    }
-    if (!Prefs.touch && pw) {
-      ctx.font = `700 ${Math.round(bt.r * 0.28)}px ${FONT}`;
-      ctx.fillStyle = 'rgba(244, 241, 255, 0.8)';
-      ctx.fillText('E', bt.x + bt.r * 0.78, bt.y - bt.r * 0.78);
-    }
+  // the power held: its picture, and a rim that runs down with its time
+  function drawSpecialFace(bt, me, key = '') {
+    const type = me.held, pw = type ? POWERS[type] : null; if (!pw) return;
+    const ready = me.specialCd <= 0 && me.stun <= 0 && !me.dead, left = TIMED_CD[type] && me.heldLeft > 0 ? Math.min(1, me.heldLeft / TIMED_LIFE) : 1, low = me.heldLeft > 0 && me.heldLeft < 2.5 && Math.sin(clock * 12) > 0;
+    Hud.button(ctx, bt, (x, y, s, c) => drawIcon(type, x, y, s, c), { ready: left, lit: ready && !low, color: low ? Hud.C.ink : pw.rgb, id: 'duel-power', key });
   }
 
   // ---- Special power effects in 3D -------------------------------------------
@@ -3422,8 +3379,8 @@
       ctx.strokeRect(3, 3, W - 6, H - 6);
     }
 
-    drawHud();
     if (guide) { drawGuide(); return; }
+    drawHud();
     drawSticks();
     if (actionShown()) drawActionButton();
   }
@@ -3474,19 +3431,11 @@
     ];
   }
   function guideLayout() {
-    const round = guide && guide.kind === 'round';
-    const ph = Math.max(30, Math.min(40, H * 0.085)), top = 8 + ph + 6, room = H - top - 6;
-    const need = 196;
-    const u = Math.max(0.7, Math.min(1.12, room / need, (W - 16) / 500));
-    const pw = Math.min(W - 16, 500 * u), phh = Math.min(room, need * u);
-    const px = (W - pw) / 2, py = top + Math.max(0, (room - phh) / 2);
-    const bw = 160 * u, bh = 34 * u;
-    const start = { x: W / 2 - bw / 2, y: py + phh - bh - 9 * u, w: bw, h: bh };
-    const cards = guideCards(), n = cards.length, slot = Math.min(80 * u, (pw - 16 * u) / n), r = Math.min(19 * u, slot * 0.3);
-    const iy = py + (round ? 78 : 86) * u;
-    const icons = cards.map((c, k) => ({ id: c.id, x: W / 2 + (k - (n - 1) / 2) * slot, y: iy, r, slot }));
-    const card = { x: px + 8 * u, y: py + 8 * u, w: pw - 16 * u, h: start.y - 7 * u - (py + 8 * u) };
-    return { round, u, px, py, pw, ph: phh, start, icons, card, cards };
+    const round = guide && guide.kind === 'round', e = Hud.edges(), u = Math.max(0.86, Math.min(1.45, H / 390)), bw = 190 * u, bh = 44 * Math.min(1.15, u);
+    const start = { x: W / 2 - bw / 2, y: H - e.b - bh, w: bw, h: bh }, cards = guideCards(), n = cards.length, slot = Math.min(104 * u, (W - e.l - e.r) / n), r = Math.min(25 * u, slot * 0.32), iy = H * 0.52;
+    const icons = cards.map((c, k) => ({ id: c.id, x: W / 2 + (k - (n - 1) / 2) * slot, y: iy, r, slot })), cw = Math.min(W - e.l - e.r, 760 * u), top = e.t + 2;
+    const card = { x: W / 2 - cw / 2, y: top, w: cw, h: Math.min(300 * u, start.y - 12 * u - top) }; card.y = top + (start.y - 12 * u - top - card.h) / 2;
+    return { round, u, start, icons, card, cards };
   }
   // what a tap on the guide hits: 'start', an icon's id, or null
   function guideHit(cx, cy) {
@@ -3516,36 +3465,11 @@
   }
   // each control's picture: the real buttons for bite, jump and power, a drag stick and echo rings for the rest
   function guideIcon(id, x, y, r) {
-    const me = localBat(0) || bats[viewer] || bats[0];
-    if (id === 'bite') drawBiteButton({ x, y, r }, { dashCd: 0 });
-    else if (id === 'jump') drawJumpButton({ x, y, r }, { jumpT: 0, jumpCd: 0, jumps: JUMP_CHARGES });
-    else if (id === 'power') drawSpecialFace({ x, y, r }, { held: 'ghost', specialCd: 0, stun: 0, dead: 0, heldLeft: 0 });
-    else if (id === 'map') drawMapIcon(x, y, r);
-    else if (id === 'fly') {
-      const rgb = me ? me.rgb : '150, 130, 255', a = clock * 1.6, kx = Math.cos(a) * r * 0.42, ky = Math.sin(a) * r * 0.42;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(20, 16, 52, 0.6)'; ctx.fill();
-      glowStroke(`rgba(${rgb}, 0.75)`, 2.5, `rgba(${rgb}, 1)`, 0.6);
-      ctx.strokeStyle = `rgba(${rgb}, 0.5)`; ctx.lineWidth = Math.max(2, r * 0.1); ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + kx, y + ky); ctx.stroke(); ctx.lineCap = 'butt';
-      glow(x + kx, y + ky, r * 0.7, rgb, 0.45);
-      ctx.fillStyle = `rgba(${rgb}, 0.95)`;
-      ctx.beginPath(); ctx.arc(x + kx, y + ky, r * 0.3, 0, Math.PI * 2); ctx.fill();
-    } else if (id === 'squeak') {
-      const rgb = GUIDE_RGB.squeak;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(40, 30, 20, 0.5)'; ctx.fill();
-      glowStroke(`rgba(${rgb}, 0.6)`, 2, null);
-      for (let k = 0; k < 3; k++) {
-        const f = (clock * 0.9 + k / 3) % 1;
-        ctx.strokeStyle = `rgba(${rgb}, ${0.9 * (1 - f)})`; ctx.lineWidth = Math.max(1.5, r * 0.08);
-        ctx.beginPath(); ctx.arc(x, y, r * (0.2 + 0.75 * f), 0, Math.PI * 2); ctx.stroke();
-      }
-      ctx.fillStyle = '#fff6d0';
-      ctx.beginPath(); ctx.arc(x, y, r * 0.16, 0, Math.PI * 2); ctx.fill();
-    }
+    const b = { x, y, r }, K = { fly: 'body', squeak: 'echo', bite: 'bite', jump: 'jump', map: 'map' };
+    if (id === 'power') Hud.button(ctx, b, (px, py, s, c) => drawIcon('freeze', px, py, s, c), { id: 'g-power' });
+    else Hud.button(ctx, b, K[id], { id: 'g-' + id, ready: 1, segs: id === 'jump' ? JUMP_CHARGES : 0, color: id === 'squeak' || id === 'jump' ? Hud.C.teal : id === 'bite' ? Hud.C.amber : Hud.C.ink });
   }
-  // the map's icon: a little picture of its rule
+  // (kept for the map card's demo)
   function drawMapIcon(x, y, r) {
     const key = mapInfoKey(), m = MAP_INFO[key], T = performance.now() / 1000;
     ctx.save();
@@ -3650,7 +3574,7 @@
     };
     ctx.save();
     roundRect(x, y, w, h, 8); ctx.clip();
-    ctx.fillStyle = '#070816'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#0d141d'; ctx.fillRect(x, y, w, h);
     if (id === 'fly') {
       const t = T * 1.1, bx = cx + Math.cos(t) * w * 0.28, by = cy + Math.sin(t * 2) * h * 0.2;
       for (let k = 1; k < 14; k++) { const tt = t - k * 0.06; ctx.fillStyle = `rgba(${me}, ${0.25 * (1 - k / 14)})`; ctx.beginPath(); ctx.arc(cx + Math.cos(tt) * w * 0.28, cy + Math.sin(tt * 2) * h * 0.2, r * 0.5, 0, Math.PI * 2); ctx.fill(); }
@@ -3672,7 +3596,7 @@
         ctx.strokeStyle = `rgba(${me}, ${1 - k})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(ax, cy, rr, 0, Math.PI * 2); ctx.stroke();
         miniBat(ax, cy, r, me, { ph: 0 });
         miniBat(bx, cy, r, foe, { stun: rr > d, ph: 2 });
-        if (rr > d) { ctx.font = `700 ${Math.round(h * 0.11)}px ${HEAD}`; ctx.fillStyle = `rgba(255, 226, 120, ${1 - k})`; ctx.fillText('STUNNED!', bx, cy - r * 3); }
+        if (rr > d) { ctx.font = `400 ${Math.round(h * 0.11)}px ${HEAD}`; ctx.fillStyle = `rgba(255, 226, 120, ${1 - k})`; ctx.fillText('STUNNED!', bx, cy - r * 3); }
       } else {
         const hitK = 0.42, back = k > hitK, rr = back ? (k - hitK) * d * 1.9 : k / hitK * d;
         ctx.strokeStyle = `rgba(${back ? me : foe}, 0.95)`; ctx.lineWidth = 2.5;
@@ -3682,7 +3606,7 @@
         if (back) {
           const f = cl(1 - (k - hitK) * 3);
           ctx.strokeStyle = `rgba(${PARRY_RGB}, ${f})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(ax, cy, r * (1.6 + (1 - f)), 0, Math.PI * 2); ctx.stroke();
-          ctx.font = `700 ${Math.round(h * 0.13)}px ${HEAD}`; ctx.fillStyle = `rgba(${PARRY_RGB}, ${cl(1.6 - (k - hitK) * 2.5)})`; ctx.fillText('PARRY!', ax, cy - r * 3);
+          ctx.font = `400 ${Math.round(h * 0.13)}px ${HEAD}`; ctx.fillStyle = `rgba(${PARRY_RGB}, ${cl(1.6 - (k - hitK) * 2.5)})`; ctx.fillText('PARRY!', ax, cy - r * 3);
         }
       }
     } else if (id === 'bite') {
@@ -3695,8 +3619,8 @@
       const eaten = k > 0.55, sw = cl((k - 0.5) / 0.15);
       if (!eaten || k < 0.62) miniBat(lerp(bx, ax + r, sw), cy, r * (1 - sw * 0.8), foe, { stun: k > 0.3, ph: 2, alpha: 1 - sw * 0.5 });
       miniBat(ax, cy, r * (1 + (k > 0.6 && k < 0.85 ? 0.3 : 0)), me, { mouth: k > 0.45 && k < 0.62 ? 1 : 0 });
-      if (k < 0.3) { ctx.font = `700 ${Math.round(h * 0.1)}px ${HEAD}`; ctx.fillStyle = 'rgba(255, 226, 120, 0.9)'; ctx.fillText('stunned', bx, cy - r * 3); }
-      if (k > 0.58) { ctx.font = `700 ${Math.round(h * 0.15)}px ${HEAD}`; ctx.fillStyle = `rgba(${GUIDE_RGB.bite}, ${cl((1 - k) * 4)})`; ctx.fillText('CHOMP! +1', cx, y + h * 0.2); }
+      if (k < 0.3) { ctx.font = `400 ${Math.round(h * 0.1)}px ${HEAD}`; ctx.fillStyle = 'rgba(255, 226, 120, 0.9)'; ctx.fillText('stunned', bx, cy - r * 3); }
+      if (k > 0.58) { ctx.font = `400 ${Math.round(h * 0.15)}px ${HEAD}`; ctx.fillStyle = `rgba(${GUIDE_RGB.bite}, ${cl((1 - k) * 4)})`; ctx.fillText('CHOMP! +1', cx, y + h * 0.2); }
     } else if (id === 'jump') {
       // seen from the side: the floor, a block, a bat that hops up, stays on top, then drops off
       const gy = y + h * 0.82, bh = h * 0.32, b0 = x + w * 0.38, b1 = x + w * 0.7;
@@ -3713,7 +3637,7 @@
       const onTop = bx > b0 && bx < b1 && by < fy - bh * 0.5;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'; ctx.beginPath(); ctx.ellipse(bx, (bx > b0 && bx < b1 ? gy - bh : gy) - 1, r * 1.1, r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
       miniBat(bx, by, r, me);
-      ctx.font = `700 ${Math.round(h * 0.1)}px ${HEAD}`; ctx.fillStyle = 'rgba(143, 220, 255, 0.9)';
+      ctx.font = `400 ${Math.round(h * 0.1)}px ${HEAD}`; ctx.fillStyle = 'rgba(143, 220, 255, 0.9)';
       ctx.fillText(k > 0.18 && k < 0.36 ? 'JUMP!' : onTop ? 'up on the block' : k >= 0.7 && k < 0.85 ? 'off the edge' : '', cx, y + h * 0.13);
     } else if (id === 'power') {
       const k = (T % 3) / 3, px = x + w * 0.55, sx = x + w * 0.12;
@@ -3726,7 +3650,7 @@
         // a rival's echo comes in and is soaked up
         const ex = x + w * 0.95, rr = cl((k - 0.45) / 0.25) * (ex - bx - r * 2);
         if (k > 0.45 && k < 0.72) { ctx.strokeStyle = `rgba(${foe}, 0.9)`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(ex, cy, rr, Math.PI * 0.7, Math.PI * 1.3); ctx.stroke(); }
-        ctx.font = `700 ${Math.round(h * 0.12)}px ${HEAD}`; ctx.fillStyle = `rgba(${POWERS.shield.rgb}, ${hit ? f : 0.9})`;
+        ctx.font = `400 ${Math.round(h * 0.12)}px ${HEAD}`; ctx.fillStyle = `rgba(${POWERS.shield.rgb}, ${hit ? f : 0.9})`;
         ctx.fillText(hit ? 'BLOCKED' : 'SHIELD', bx, cy - r * 3.4);
       }
     } else if (id === 'map') {
@@ -3750,7 +3674,7 @@
       const hop = Math.max(0, Math.min(1, (j - 0.35) / 0.4)), bx = lerp(xs[i], xs[i + 1], hop), up = Math.sin(hop * Math.PI);
       ctx.fillStyle = 'rgba(0, 0, 0, 0.5)'; ctx.beginPath(); ctx.ellipse(bx, cy + r * 0.6, r * (1.1 - up * 0.3), r * 0.4, 0, 0, Math.PI * 2); ctx.fill();
       miniBat(bx, cy - up * h * 0.18, r * (1 + up * 0.4), me);
-      ctx.font = `700 ${Math.round(h * 0.11)}px ${HEAD}`; ctx.fillStyle = 'rgba(255, 230, 160, 0.95)';
+      ctx.font = `400 ${Math.round(h * 0.11)}px ${HEAD}`; ctx.fillStyle = 'rgba(255, 230, 160, 0.95)';
       ctx.fillText(up > 0.1 ? 'HOP!' : 'the floor is lava', x + w / 2, y + h * 0.12);
     } else if (key === 'moss') {
       ctx.fillStyle = 'rgb(40, 90, 40)'; ctx.fillRect(x, y, w, h);
@@ -3769,7 +3693,7 @@
       if (k > 0.3 && k < 0.45) for (let j = 0; j < 8; j++) { const a = j * 0.8 + 1, d = (k - 0.3) * w * 0.6; ctx.fillStyle = j % 2 ? 'rgb(170, 255, 120)' : 'rgb(80, 190, 90)'; ctx.beginPath(); ctx.ellipse(mx + Math.cos(a) * d, cy + Math.sin(a) * d, 4, 2, a, 0, Math.PI * 2); ctx.fill(); }
       const bx = k < 0.22 ? lerp(x + w * 0.1, x + w * 0.3, k / 0.22) : k < 0.36 ? lerp(x + w * 0.3, x + w * 0.82, (k - 0.22) / 0.14) : x + w * 0.82;
       miniBat(bx, cy, r, me, { mouth: k > 0.25 && k < 0.36 ? 1 : 0 });
-      ctx.font = `700 ${Math.round(h * 0.11)}px ${HEAD}`; ctx.fillStyle = 'rgba(200, 255, 170, 0.95)';
+      ctx.font = `400 ${Math.round(h * 0.11)}px ${HEAD}`; ctx.fillStyle = 'rgba(200, 255, 170, 0.95)';
       ctx.fillText(k > 0.28 && k < 0.5 ? 'CHOMP!' : k >= 0.8 ? 'growing back...' : '', x + w / 2, y + h * 0.12);
     } else if (key === 'ice') {
       const g = ctx.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, 'rgb(120, 160, 220)'); g.addColorStop(1, 'rgb(60, 90, 150)');
@@ -3782,7 +3706,7 @@
       ctx.beginPath(); ctx.moveTo(x + w * 0.12, cy + r * 0.9); ctx.lineTo(bx, cy + r * 0.9); ctx.stroke();
       ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)'; ctx.beginPath(); ctx.moveTo(x + w * 0.74, y + h * 0.25); ctx.lineTo(x + w * 0.74, y + h * 0.75); ctx.stroke(); ctx.setLineDash([]);
       miniBat(bx, cy, r, me);
-      ctx.font = `700 ${Math.round(h * 0.11)}px ${HEAD}`; ctx.fillStyle = 'rgba(235, 248, 255, 0.95)';
+      ctx.font = `400 ${Math.round(h * 0.11)}px ${HEAD}`; ctx.fillStyle = 'rgba(235, 248, 255, 0.95)';
       ctx.fillText(k < 0.5 ? 'fly...' : 'let go: still sliding!', x + w / 2, y + h * 0.13);
     } else if (key === 'crystal') {
       // an ice floor (pale streaks) with the crystals mirrored on it
@@ -3796,7 +3720,7 @@
       ctx.strokeStyle = 'rgba(150, 200, 255, 0.25)'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w / 2, y + h); ctx.moveTo(x, cy); ctx.lineTo(x + w, cy); ctx.stroke(); ctx.setLineDash([]);
       const a = T * 0.9;
       for (const [sx, sy, rgb] of [[1, 1, me], [-1, 1, foe], [1, -1, '120, 230, 160'], [-1, -1, '255, 210, 90']]) miniBat(x + w / 2 + sx * Math.cos(a) * w * 0.2, cy + sy * Math.sin(a) * h * 0.18, r * 0.8, rgb);
-      ctx.font = `700 ${Math.round(h * 0.1)}px ${HEAD}`; ctx.fillStyle = 'rgba(200, 240, 255, 0.9)'; ctx.fillText('crystals on ice', x + w / 2, y + h * 0.1);
+      ctx.font = `400 ${Math.round(h * 0.1)}px ${HEAD}`; ctx.fillStyle = 'rgba(200, 240, 255, 0.9)'; ctx.fillText('crystals on ice', x + w / 2, y + h * 0.1);
     } else if (key === 'sky') {
       ctx.fillStyle = 'rgb(10, 14, 40)'; ctx.fillRect(x, y, w, h);
       for (let k = 0; k < 30; k++) { ctx.fillStyle = `rgba(255, 255, 255, ${0.4 + 0.4 * Math.sin(T * 2 + k)})`; ctx.fillRect(x + hash(k) * w, y + hash(k + 50) * h, 1.5, 1.5); }
@@ -3814,112 +3738,33 @@
         ctx.strokeStyle = `rgba(${rgb}, 0.9)`; ctx.lineWidth = 1.2; ctx.strokeRect(x + s * 0.5 + gx * s, y + s * 0.5 + gy * s, s - 2, s - 2);
       }
       miniBat(x + w * 0.5 + Math.cos(T * 0.8) * w * 0.3, cy + Math.sin(T * 1.6) * h * 0.25, r * 0.85, me);
-      if (xt) { ctx.font = `700 ${Math.round(h * 0.12)}px ${HEAD}`; ctx.fillStyle = `rgb(${rgb})`; ctx.fillText(names[stage % 3], x + w / 2, y + h * 0.1); }
+      if (xt) { ctx.font = `400 ${Math.round(h * 0.12)}px ${HEAD}`; ctx.fillStyle = `rgb(${rgb})`; ctx.fillText(names[stage % 3], x + w / 2, y + h * 0.1); }
     }
   }
 
   function drawGuide() {
-    const L = guideLayout(), u = L.u, cards = L.cards, T = performance.now() / 1000;
-    ctx.save();
-    ctx.fillStyle = 'rgba(4, 3, 16, 0.55)';
-    ctx.fillRect(0, 0, W, H);
-    // the glass panel
-    const pg = ctx.createLinearGradient(0, L.py, 0, L.py + L.ph);
-    pg.addColorStop(0, 'rgba(30, 24, 74, 0.9)'); pg.addColorStop(1, 'rgba(8, 8, 28, 0.92)');
-    ctx.fillStyle = pg;
-    roundRect(L.px, L.py, L.pw, L.ph, 16 * u); ctx.fill();
-    glowStroke('rgba(150, 130, 255, 0.85)', 2, 'rgba(150, 130, 255, 1)', 1.2);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const open = guide.card && cards.find((c) => c.id === guide.card);
+    const L = guideLayout(), u = L.u, cards = L.cards, C = Hud.C, open = guide.card && cards.find((c) => c.id === guide.card), soft = (c) => Hud.mute(c || C.ink, 0.6);
+    ctx.save(); ctx.fillStyle = `rgba(${C.dark}, ${open ? 0.88 : 0.72})`; ctx.fillRect(0, 0, W, H);
+    const nice = (t) => t.replace('·', ' and ').toLowerCase().replace(/^./, (q) => q.toUpperCase()).replace('×', '\u00d7');
     if (open) {
-      // the detail card: a demo on the left, the whole story on the right
-      const C = L.card, rgb = open.rgb || GUIDE_RGB[open.id] || (localBat(0) || bats[viewer] || bats[0]).rgb;
-      const dh = C.h - 12 * u, dw = Math.min(C.w * 0.42, dh * 1.45), dx = C.x + 6 * u, dy = C.y + 6 * u;
-      drawDemo(open.id, dx, dy, dw, dh);
-      roundRect(dx, dy, dw, dh, 8); ctx.strokeStyle = `rgba(${rgb}, 0.6)`; ctx.lineWidth = 1.5; ctx.stroke();
-      const tx = dx + dw + 12 * u, tw = C.x + C.w - tx - 26 * u;
-      ctx.textAlign = 'left';
-      ctx.font = `700 ${Math.round(15 * u)}px ${HEAD}`;
-      ctx.fillStyle = `rgb(${rgb})`;
-      ctx.fillText(open.title, tx, C.y + 15 * u);
-      if (!Prefs.touch && open.key) {
-        const t1 = ctx.measureText(open.title).width;
-        ctx.font = `700 ${Math.round(9.5 * u)}px ${FONT}`;
-        const kw = ctx.measureText(open.key).width + 10 * u, kh = 14 * u, kx = tx + t1 + 8 * u;
-        roundRect(kx, C.y + 15 * u - kh / 2, kw, kh, 4 * u);
-        ctx.fillStyle = 'rgba(244, 241, 255, 0.12)'; ctx.fill();
-        ctx.strokeStyle = 'rgba(244, 241, 255, 0.5)'; ctx.lineWidth = 1; ctx.stroke();
-        ctx.fillStyle = '#f4f1ff'; ctx.fillText(open.key, kx + 5 * u, C.y + 15 * u + 1);
-      }
-      ctx.font = `600 ${Math.round(10.5 * u)}px ${FONT}`;
-      ctx.fillStyle = 'rgba(234, 230, 255, 0.94)';
-      const lh = 13 * u, maxL = Math.max(2, Math.floor((C.h - 34 * u) / lh));
-      let ty = C.y + 34 * u;
-      for (const line of wrapLines(open.text, tw).slice(0, maxL)) { ctx.fillText(line, tx, ty); ty += lh; }
-      // close (a tap anywhere does it too)
-      const xx = C.x + C.w - 10 * u, xy = C.y + 10 * u, xr = 8 * u;
-      ctx.strokeStyle = 'rgba(244, 241, 255, 0.75)'; ctx.lineWidth = Math.max(1.5, 2 * u); ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(xx - xr * 0.55, xy - xr * 0.55); ctx.lineTo(xx + xr * 0.55, xy + xr * 0.55); ctx.moveTo(xx + xr * 0.55, xy - xr * 0.55); ctx.lineTo(xx - xr * 0.55, xy + xr * 0.55); ctx.stroke();
-      ctx.lineCap = 'butt';
-      ctx.textAlign = 'center';
+      const B = L.card, dw = Math.min(B.w * 0.42, B.h * 1.5), tx = B.x + dw + 26 * u, tw = B.x + B.w - tx, rgb = soft(open.rgb || GUIDE_RGB[open.id]);
+      drawDemo(open.id, B.x, B.y, dw, B.h); ctx.strokeStyle = `rgba(${C.ink}, 0.2)`; ctx.lineWidth = 1; ctx.strokeRect(B.x + 0.5, B.y + 0.5, dw - 1, B.h - 1);
+      const w1 = Hud.title(ctx, nice(open.title), tx, B.y + 16 * u, 26 * u, { color: rgb });
+      if (!Prefs.touch && open.key) Hud.text(ctx, open.key, tx + w1 + 14 * u, B.y + 19 * u, 15 * u, { a: 0.65 });
+      let fs = 16.5 * u, lines; do { ctx.font = `500 ${fs}px ${FONT}`; lines = wrapLines(open.text, tw); fs *= 0.95; } while (lines.length * fs * 1.3 > B.h - 40 * u && fs > 11.5);
+      lines.forEach((t, k) => Hud.text(ctx, t, tx, B.y + 48 * u + k * fs * 1.36, fs / 0.95, { a: 0.9, edge: 0 }));
     } else {
-      ctx.font = `700 ${Math.round(19 * u)}px ${HEAD}`;
-      ctx.fillStyle = '#ffe278';
-      ctx.fillText(L.round ? `ROUND ${round}` : 'HOW TO PLAY', W / 2, L.py + 20 * u);
-      const m = MAP_INFO[mapInfoKey()];
-      let ly = L.py + 39 * u;
-      if (!L.round) {
-        ctx.font = `600 ${Math.round(11 * u)}px ${FONT}`;
-        ctx.fillStyle = 'rgba(232, 236, 255, 0.85)';
-        ctx.fillText(rule === 'survivor'
-          ? `Rounds: get chomped and you're out for the round · first to ${winScore} round win${winScore === 1 ? '' : 's'}`
-          : `Free-for-all: bite rivals to score · first to ${winScore} bite${winScore === 1 ? '' : 's'} wins`, W / 2, ly);
-        ly += 15 * u;
-      }
-      ctx.font = `700 ${Math.round(10.5 * u)}px ${FONT}`;
-      ctx.fillStyle = `rgb(${m.rgb})`;
-      ctx.fillText(`${m.title.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}: ${m.short}`, W / 2, ly);
-      // the controls in a row, with their names
-      for (const [k, ic] of L.icons.entries()) {
-        const c = cards[k];
-        guideIcon(c.id, ic.x, ic.y, ic.r);
-        ctx.font = `700 ${Math.round(9.5 * u)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = c.id === 'fly' ? '#f4f1ff' : `rgb(${c.rgb || GUIDE_RGB[c.id]})`;
-        const label = c.id === 'map' ? 'MAP' : c.title;
-        ctx.fillText(label, ic.x, ic.y + ic.r + 10 * u);
-      }
-      ctx.font = `600 ${Math.round(10 * u)}px ${FONT}`;
-      ctx.fillStyle = `rgba(232, 236, 255, ${0.55 + 0.25 * Math.sin(T * 3)})`;
-      ctx.fillText(Prefs.touch ? 'Tap an icon to learn more' : 'Click an icon to learn more', W / 2, L.icons[0].y + L.icons[0].r + 25 * u);
+      const m = MAP_INFO[mapInfoKey()], ty = H * 0.17;
+      Hud.title(ctx, L.round ? `Round ${round}` : nice(m.title), W / 2, ty, 36 * u, { align: 'center' });
+      Hud.text(ctx, m.short, W / 2, ty + 30 * u, 17 * u, { align: 'center', a: 0.9 });
+      Hud.text(ctx, rule === 'survivor' ? `One bite and you are out. First to ${winScore} round${winScore === 1 ? '' : 's'}` : `First to ${winScore} bite${winScore === 1 ? '' : 's'}`, W / 2, ty + 51 * u, 15 * u, { align: 'center', a: 0.65 });
+      L.icons.forEach((ic, k) => { const c = cards[k]; guideIcon(c.id, ic.x, ic.y, ic.r); Hud.text(ctx, c.id === 'map' ? 'This cave' : c.id === 'bite' ? 'Bite' : nice(c.title), ic.x, ic.y + ic.r + 16 * u, 15 * u, { align: 'center' }); if (!Prefs.touch && c.key) Hud.text(ctx, c.key.split(' / ')[0], ic.x, ic.y + ic.r + 33 * u, 13 * u, { align: 'center', a: 0.55 }); });
     }
-    // Start! (this device offline, or the host online), or a wait for the host
     const b = L.start;
     if (canStartGuide()) {
-      const pulse = 0.5 + 0.5 * Math.sin(clock * 4);
-      glow(W / 2, b.y + b.h / 2, b.w * 0.75, '120, 255, 190', 0.16 + 0.12 * pulse);
-      const g = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
-      g.addColorStop(0, 'rgba(90, 230, 160, 0.95)'); g.addColorStop(1, 'rgba(24, 120, 96, 0.95)');
-      ctx.fillStyle = g;
-      roundRect(b.x, b.y, b.w, b.h, b.h / 2); ctx.fill();
-      glowStroke('rgba(200, 255, 225, 0.95)', 2, 'rgba(120, 255, 190, 1)', 1 + pulse);
-      ctx.font = `800 ${Math.round(b.h * 0.5)}px ${HEAD}`;
-      ctx.fillStyle = 'rgba(6, 30, 22, 0.5)'; ctx.fillText(L.round ? 'NEXT ROUND!' : 'START!', W / 2, b.y + b.h / 2 + 2);
-      ctx.fillStyle = '#ffffff'; ctx.fillText(L.round ? 'NEXT ROUND!' : 'START!', W / 2, b.y + b.h / 2);
-      if (!Prefs.touch) {
-        ctx.font = `600 ${Math.round(10 * u)}px ${FONT}`;
-        ctx.fillStyle = 'rgba(232, 236, 255, 0.7)'; ctx.textAlign = 'left';
-        ctx.fillText('or press Enter', b.x + b.w + 10 * u, b.y + b.h / 2);
-        ctx.textAlign = 'center';
-      }
-    } else {
-      ctx.font = `700 ${Math.round(13 * u)}px ${FONT}`;
-      const text = 'Waiting for the host to start' + '.'.repeat(1 + (Math.floor(clock * 2.5) % 3));
-      const tw = ctx.measureText('Waiting for the host to start...').width + 36 * u;
-      pill(W / 2 - tw / 2, b.y, tw, b.h, 'rgba(150, 130, 255, 0.75)', 6);
-      ctx.fillStyle = 'rgba(244, 241, 255, 0.9)'; ctx.textAlign = 'left';
-      ctx.fillText(text, W / 2 - tw / 2 + 18 * u, b.y + b.h / 2 + 1);
-      ctx.textAlign = 'center';
-    }
+      const r = 12; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, [2, r, 2, r]); ctx.fillStyle = `rgb(${C.ink})`; ctx.fill();
+      ctx.font = `400 ${21 * Math.min(1.15, u)}px ${HEAD}`; ctx.fillStyle = '#121820'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(L.round ? 'Next round' : 'Fly', W / 2, b.y + b.h / 2 + 1);
+    } else Hud.text(ctx, 'Waiting for the host to start', W / 2, b.y + b.h / 2, 17 * u, { align: 'center', a: 0.6 + 0.25 * Math.sin(clock * 3) });
     ctx.restore();
   }
 
@@ -4161,78 +4006,9 @@
     ctx.strokeStyle = 'rgba(10, 8, 30, 0.6)'; ctx.lineWidth = 1; ctx.stroke();
   }
 
-  function drawBiteButton(b, me) {
-    const ready = me.dashCd <= 0, k = ready ? 1 : 0.55;
-    // glassy purple disc
-    const g = ctx.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.4, b.r * 0.1, b.x, b.y, b.r);
-    g.addColorStop(0, `rgba(120, 90, 235, ${0.55 * k})`);
-    g.addColorStop(1, `rgba(36, 22, 92, ${0.72 * k})`);
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
-    // glowing violet ring, filling up again while the dash recharges
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-    glowStroke('rgba(80, 60, 160, 0.7)', 3.5, ready ? 'rgba(160, 120, 255, 1)' : null);
-    ctx.strokeStyle = '#a68bff'; ctx.lineWidth = 3.5;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, 1 - me.dashCd / DASH_COOLDOWN)); ctx.stroke();
-    // the same toothy Pac-Man as the BITE buttons in Explore and Co-op, lunging
-    // forward (speed lines behind it), since a bite is a dash: BITE·DASH under it
-    const ix = b.x + b.r * 0.12, iy = b.y - b.r * 0.16, ir = b.r * 0.36;
-    ctx.strokeStyle = ready ? 'rgba(244, 241, 255, 0.85)' : 'rgba(244, 241, 255, 0.35)';
-    ctx.lineWidth = Math.max(1.5, b.r * 0.06); ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (const [dy, len] of [[-0.42, 0.34], [0, 0.48], [0.42, 0.34]]) {
-      const x1 = ix - ir * 1.25, y1 = iy + ir * dy;
-      ctx.moveTo(x1, y1); ctx.lineTo(x1 - b.r * len, y1);
-    }
-    ctx.stroke(); ctx.lineCap = 'butt';
-    window.EchoChomp?.icon(ctx, ix, iy, ir, ready);
-    ctx.font = `800 ${Math.round(b.r * 0.235)}px ${FONT}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = ready ? '#f4f1ff' : 'rgba(244, 241, 255, 0.45)';
-    ctx.fillText('BITE·DASH', b.x, b.y + b.r * 0.5);
-  }
-  // JUMP: a smaller glassy disc with a hop arc over a little wall. The rim is
-  // the jump meter: three segments, one per jump, each refilling in turn; it
-  // lights up mid-air
-  function drawJumpButton(b, me) {
-    const up = me.jumpT > 0, ready = !up && me.jumpCd <= 0 && me.jumps >= 1, k = ready || up ? 1 : 0.55;
-    if (up) glow(b.x, b.y, b.r * 1.9, '150, 230, 255', 0.3);
-    const g = ctx.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.4, b.r * 0.1, b.x, b.y, b.r);
-    g.addColorStop(0, `rgba(90, 170, 235, ${0.5 * k})`);
-    g.addColorStop(1, `rgba(20, 40, 92, ${0.72 * k})`);
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-    glowStroke('rgba(60, 120, 170, 0.7)', 3, ready ? 'rgba(130, 220, 255, 1)' : null);
-    // the three charges: dark slots, filled bright when a jump is ready, a dimmer partial fill while it refills
-    const seg = (Math.PI * 2) / JUMP_CHARGES, gap = 0.34, w = Math.max(3.5, b.r * 0.13);
-    ctx.lineCap = 'round';
-    for (let j = 0; j < JUMP_CHARGES; j++) {
-      const a0 = -Math.PI / 2 + j * seg + gap / 2, a1 = a0 + seg - gap, f = Math.max(0, Math.min(1, me.jumps - j));
-      ctx.strokeStyle = 'rgba(8, 14, 36, 0.9)'; ctx.lineWidth = w + 2.5;
-      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, a0, a1); ctx.stroke();
-      ctx.strokeStyle = 'rgba(143, 220, 255, 0.2)'; ctx.lineWidth = w; ctx.stroke();
-      if (f <= 0) continue;
-      ctx.strokeStyle = f >= 1 ? '#8fdcff' : 'rgba(143, 220, 255, 0.45)'; ctx.lineWidth = w;
-      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, a0, a0 + (a1 - a0) * f); ctx.stroke();
-    }
-    ctx.lineCap = 'butt';
-    // the picture: a dashed hop arc over a little block, an arrow at its end
-    const c = ready || up ? 'rgba(244, 241, 255, 0.9)' : 'rgba(244, 241, 255, 0.4)', s = b.r;
-    ctx.fillStyle = c;
-    roundRect(b.x - s * 0.14, b.y - s * 0.02, s * 0.28, s * 0.26, s * 0.05); ctx.fill();
-    ctx.strokeStyle = c; ctx.lineWidth = Math.max(1.5, s * 0.08); ctx.lineCap = 'round';
-    ctx.setLineDash([s * 0.12, s * 0.1]);
-    ctx.beginPath(); ctx.arc(b.x, b.y + s * 0.2, s * 0.46, Math.PI * 1.08, Math.PI * 1.85); ctx.stroke();
-    ctx.setLineDash([]);
-    const ax = b.x + Math.cos(Math.PI * 1.9) * s * 0.46, ay = b.y + s * 0.2 + Math.sin(Math.PI * 1.9) * s * 0.46;
-    ctx.beginPath(); ctx.moveTo(ax - s * 0.16, ay - s * 0.06); ctx.lineTo(ax + s * 0.02, ay + s * 0.02); ctx.lineTo(ax - s * 0.04, ay - s * 0.2); ctx.stroke();
-    ctx.lineCap = 'butt';
-    ctx.font = `800 ${Math.round(s * 0.3)}px ${FONT}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = c;
-    ctx.fillText('JUMP', b.x, b.y + s * 0.58);
-  }
+  function drawBiteButton(b, me, a = 1, key = '') { Hud.button(ctx, b, 'bite', { ready: 1 - (me.dashCd || 0) / DASH_COOLDOWN, color: Hud.C.amber, lit: me.x != null && near(me, 3.2), id: 'duel-bite' + b.r, a, key }); }
+  // three jumps: three arcs in the rim, each refilling in turn
+  function drawJumpButton(b, me, a = 1, key = '') { Hud.button(ctx, b, 'jump', { ready: (me.jumps || 0) / JUMP_CHARGES, segs: JUMP_CHARGES, color: Hud.C.teal, lit: me.jumpT > 0, id: 'duel-jump' + b.r, a, key }); }
   // Frozen: the bat is locked in a cluster of jagged ice crystals, glassy and
   // see-through, with bright facet edges, a sheen sweeping over them and a
   // little frost. (r: the bat's radius; k: 0..1 as it freezes over)
@@ -4360,9 +4136,6 @@
     ctx.fillRect(0, 0, W, H);
   }
 
-  // The scoreboard and arena info only change when a number does, so they are
-  // drawn into a cached layer and stamped each frame (much cheaper on phones)
-  let hudLayer = null;
   const stormIn = () => Math.max(0, Math.ceil(ROUND_LIMIT - roundClock));
   const infoText = (cut = 0) => {
     const parts = [arena.def.name];
@@ -4376,266 +4149,55 @@
       else if (stormIn() <= STORM_WARN && !roundEnd) parts.push(`storm in ${stormIn()}s`);
       parts.push(`first to ${winScore} round${winScore === 1 ? '' : 's'}`);
     } else parts.push(`first to ${winScore}`);
-    return parts.join('  ·  ').toUpperCase();
+    return parts.join(',  ').replace(/^./, (q) => q.toUpperCase());
   };
   const infoUrgent = () => rule === 'survivor' && !roundEnd && (storm || stormIn() <= STORM_WARN);
+  // The scoreboard: you on the left, rivals on the right, nothing between. Each bat is a ring with
+  // one notch per point in its own colour, its score, and the echoes it has left.
   function drawHud() {
-    const dpr = ctx.getTransform().a || 1, ph = Math.max(30, Math.min(40, H * 0.085)), topH = Math.ceil(8 + ph + 12);
-    const size = Math.max(13, Math.min(20, H / 26)), botH = Math.ceil(size * 1.55 + 22);
-    let key = `${W},${H},${dpr},${viewer},${localCount},${infoText()},${infoUrgent()}`;
-    for (const b of bats) key += `|${b.name},${b.ctrl},${b.cpuFlag},${b.out},${b.score},${b.echoes},${b.power},${b.power ? Math.ceil(b.powerT) : 0},${b.mega},${b.shield},${b.held},${b.heldLeft > 0 ? Math.ceil(b.heldLeft) : 0},${b.ghostT > 0}`;
-    if (!hudLayer) { const c = document.createElement('canvas'); hudLayer = { c, g: c.getContext('2d'), key: '' }; }
-    const c = hudLayer.c;
-    if (hudLayer.key !== key) {
-      if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
-      const main = ctx;
-      ctx = hudLayer.g;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, c.width, c.height);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawHudPills(ph, size);
-      ctx = main;
-      hudLayer.key = key;
-    }
-    ctx.drawImage(c, 0, 0, c.width, topH * dpr, 0, 0, W, topH);
-    ctx.drawImage(c, 0, c.height - botH * dpr, c.width, botH * dpr, 0, H - botH, W, botH);
-    drawHudMiddle(size);
+    const e = Hud.edges(), u = Hud.unit(H), n = bats.length, solo = localCount === 1 && bats[viewer] ? bats[viewer] : localCount === 1 ? localBat(0) : null, y = e.t + 12 * u;
+    const a = Hud.fade('duel-s', bats.map((b) => b.score + (b.out ? 'x' : '')).join(), { keep: countdown > 0 || !!roundEnd || over, rest: 0.78, hold: 4 });
+    const badge = (b) => { const t = b.held || b.power || (b.mega && 'mega') || (b.shield && 'shield') || (b.ghostT > 0 && 'ghost'); return t ? (x, yy, s) => drawIcon(t, x, yy, s, `rgb(${POWERS[t].rgb})`) : null; };
+    const wv = (b, w) => ({ n: b.echoes, max: MAX_ECHOES, w, endless: b.power === 'frenzy' });
+    if (solo) { const al = Math.max(a, 0.9); Hud.shade(ctx, e.l + 50 * u, y + 6 * u, 130 * u, 46 * u, 0.4 * al); Hud.score(ctx, e.l, y, 13.5 * u, { score: solo.score, win: winScore, rgb: solo.rgb, out: solo.out, me: true, a: al, wave: wv(solo, 58 * u), badge: badge(solo) }); }
+    const rest = bats.filter((b) => b !== solo), x0 = solo ? e.l + 140 * u : e.l, x1 = W - e.r - 34, room = (x1 - x0) / Math.max(1, rest.length), w = Math.min(118 * u, room), s = Math.min(11.5 * u, w * 0.2), names = w > 88 * u;
+    if (a > 0) rest.forEach((b, k) => Hud.score(ctx, x1 - (rest.length - k) * w, y - 1, s, { score: b.score, win: winScore, rgb: b.rgb, out: b.out, a, name: names ? b.name : '', wave: wv(b, names ? 24 * u : Math.min(30 * u, w - s * 2.8)), badge: badge(b) }));
+    // which cave and which rules, for a few seconds; the storm's clock stays
+    const urgent = infoUrgent(), ai = Hud.fade('duel-i', urgent ? 'storm' : arena.def.name + round, { hold: 6, rest: 0, keep: urgent || countdown > 0 });
+    if (ai > 0) Hud.text(ctx, infoText(W < 720 ? 1 : 0), W / 2, H - e.b - 7 * u, 14.5 * u, { align: 'center', a: ai * 0.9, color: urgent ? Hud.C.amber : Hud.C.ink });
+    drawHudMiddle(u);
   }
 
-  // Scoreboard: one pill per bat along the top, split around the pause button.
-  // When they get narrow (big battles) they turn compact: score, name and echo pips only.
-  function drawHudPills(ph, size) {
-    const n = bats.length, pad = 10, centerGap = 34;
-    const left = Math.ceil(n / 2);
-    // each side's pills must stay clear of the pause button in the middle
-    const compact = (W / 2 - pad - centerGap) / left - 8 < 118, pgap = compact ? 5 : 8;
-    const pw = Math.min(250, (W / 2 - pad - centerGap) / left - pgap);
-    ctx.textBaseline = 'middle';
-    bats.forEach((b, k) => {
-      const x = k < left ? pad + k * (pw + pgap) : W - pad - (n - k) * (pw + pgap) + pgap;
-      const y = 8;
-      const mine = viewer === b.i || (b.ctrl === 'local' && localCount === 1);
-      pill(x, y, pw, ph, mine ? b.color : `rgba(${b.rgb}, 0.6)`, mine ? 12 : 6);
-      if (compact) { drawCompactPill(b, x, y, pw, ph, mine); return; }
-      // the score in a coloured lozenge at the left
-      // the score out of the match length, e.g. 2/5
-      const sh = ph * 0.66, sw = sh * 2.05, sx = x + ph * 0.2, cy = y + ph / 2;
-      roundRect(sx, cy - sh / 2, sw, sh, sh / 2);
-      ctx.fillStyle = b.color; ctx.fill();
-      ctx.globalAlpha = 0.25; ctx.strokeStyle = b.color; ctx.lineWidth = 5; ctx.stroke(); ctx.globalAlpha = 1;
-      ctx.fillStyle = '#16123a';
-      ctx.font = `700 ${Math.round(sh * 0.72)}px ${HEAD}`;
-      ctx.textAlign = 'center';
-      const sc = String(b.score), tot = `/${winScore}`;
-      const w1 = ctx.measureText(sc).width;
-      ctx.font = `600 ${Math.round(sh * 0.45)}px ${HEAD}`;
-      const w2 = ctx.measureText(tot).width, x1 = sx + sw / 2 - (w1 + w2) / 2;
-      ctx.textAlign = 'left';
-      ctx.fillStyle = 'rgba(22, 18, 58, 0.62)';
-      ctx.fillText(tot, x1 + w1, cy + 2);
-      ctx.fillStyle = '#16123a';
-      ctx.font = `700 ${Math.round(sh * 0.72)}px ${HEAD}`;
-      ctx.fillText(sc, x1, cy + 1);
-      // name, with a tag underneath
-      const tags = [];
-      if (b.out) tags.push('OUT');
-      if (b.ctrl === 'cpu' || b.cpuFlag) tags.push('CPU');
-      if (mine) tags.push('YOU');
-      if (b.held) tags.push(b.heldLeft > 0 ? `${POWERS[b.held].label} ${Math.ceil(b.heldLeft)}` : POWERS[b.held].label);
-      if (b.ghostT > 0) tags.push('GHOST');
-      if (b.power) tags.push(`${POWERS[b.power].label} ${Math.ceil(b.powerT)}`);
-      else if (b.mega) tags.push('MEGA');
-      else if (b.shield) tags.push('SHIELD');
-      ctx.textAlign = 'left';
-      ctx.fillStyle = b.color;
-      ctx.font = `700 ${Math.round(ph * 0.42)}px ${HEAD}`;
-      const nx = sx + sw + ph * 0.22;
-      ctx.fillText(b.name, nx, cy - (tags.length ? ph * 0.13 : 0));
-      if (tags.length) {
-        ctx.font = `600 ${Math.round(ph * 0.25)}px ${FONT}`;
-        ctx.fillStyle = 'rgba(214, 208, 255, 0.7)';
-        ctx.fillText(tags.join(' · '), nx, cy + ph * 0.24);
-      }
-      // echoes left as pips on the right
-      const pr = Math.max(2.4, ph * 0.08), gap = pr * 2.8;
-      const px0 = x + pw - ph * 0.45 - (MAX_ECHOES - 1) * gap;
-      for (let e = 0; e < MAX_ECHOES; e++) {
-        ctx.beginPath(); ctx.arc(px0 + e * gap, cy, pr, 0, Math.PI * 2);
-        if (b.power === 'frenzy' || e < b.echoes) { ctx.fillStyle = b.color; ctx.fill(); }
-        else { ctx.fillStyle = 'rgba(214, 208, 255, 0.16)'; ctx.fill(); }
-      }
-      // out this round: the pill dims and the name gets struck through
-      if (b.out) {
-        ctx.font = `700 ${Math.round(ph * 0.42)}px ${HEAD}`;
-        const nw = ctx.measureText(b.name).width, ny = cy - (tags.length ? ph * 0.13 : 0);
-        ctx.strokeStyle = '#f4f1ff'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(nx - 2, ny); ctx.lineTo(nx + nw + 2, ny); ctx.stroke();
-        roundRect(x, y, pw, ph, ph / 2);
-        ctx.fillStyle = 'rgba(6, 5, 20, 0.55)'; ctx.fill();
-      }
-    });
-
-    // arena info pill along the bottom, with thin lines reaching out from both sides
-    let info = infoText();
-    ctx.font = `600 ${Math.round(size * 0.7)}px ${FONT}`;
-    // (on a narrow screen, drop the least useful bits until it fits between the buttons)
-    for (let cut = 1; ctx.measureText(info).width + 40 > W - 140 && cut < 4; cut++) info = infoText(cut);
-    ctx.font = `600 ${Math.round(size * 0.7)}px ${FONT}`;
-    const iw = ctx.measureText(info).width + 40, ih = size * 1.55, iy = H - ih - 10;
-    const urgent = infoUrgent();
-    const edge = urgent ? `rgb(${TH().wall})` : 'rgba(150, 130, 255, 0.75)';
-    ctx.strokeStyle = urgent ? `rgba(${TH().wall}, 0.6)` : 'rgba(150, 130, 255, 0.45)';
-    ctx.lineWidth = 1.5;
-    const ly = iy + ih / 2, ll = Math.min(48, W * 0.05);
-    ctx.beginPath();
-    ctx.moveTo(W / 2 - iw / 2 - 12, ly); ctx.lineTo(W / 2 - iw / 2 - 12 - ll, ly);
-    ctx.moveTo(W / 2 + iw / 2 + 12, ly); ctx.lineTo(W / 2 + iw / 2 + 12 + ll, ly);
-    ctx.stroke();
-    pill(W / 2 - iw / 2, iy, iw, ih, edge, 8);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = urgent ? `rgb(${TH().wall})` : 'rgba(234, 230, 255, 0.88)';
-    ctx.fillText(info, W / 2, ly + 1);
-  }
-
-  // A compact score pill: the score in a coloured lozenge, the name and the echo pips beside it
-  function drawCompactPill(b, x, y, pw, ph, mine) {
-    const sh = ph * 0.64, sw = sh * 1.6, sx = x + ph * 0.16, cy = y + ph / 2;
-    roundRect(sx, cy - sh / 2, sw, sh, sh / 2);
-    ctx.fillStyle = b.color; ctx.fill();
-    ctx.fillStyle = '#16123a'; ctx.textAlign = 'left';
-    ctx.font = `700 ${Math.round(sh * 0.74)}px ${HEAD}`;
-    const sc = String(b.score), w1 = ctx.measureText(sc).width;
-    ctx.font = `600 ${Math.round(sh * 0.44)}px ${HEAD}`;
-    const tot = `/${winScore}`, w2 = ctx.measureText(tot).width, x1 = sx + sw / 2 - (w1 + w2) / 2;
-    ctx.fillStyle = 'rgba(22, 18, 58, 0.62)'; ctx.fillText(tot, x1 + w1, cy + 2);
-    ctx.fillStyle = '#16123a'; ctx.font = `700 ${Math.round(sh * 0.74)}px ${HEAD}`; ctx.fillText(sc, x1, cy + 1);
-    // the name (and a little power dot) on top, echo pips under it
-    const nx = sx + sw + ph * 0.16, room = x + pw - ph * 0.3 - nx;
-    ctx.fillStyle = b.color;
-    ctx.font = `700 ${Math.round(ph * 0.36)}px ${HEAD}`;
-    ctx.fillText(b.name, nx, cy - ph * 0.15);
-    // holding or running a power: a little badge in its colour on the score's corner
-    const pw2 = b.held || b.power || (b.mega && 'mega') || (b.shield && 'shield');
-    if (pw2) {
-      ctx.beginPath(); ctx.arc(sx + sw - sh * 0.12, cy - sh * 0.42, ph * 0.13, 0, Math.PI * 2);
-      ctx.fillStyle = `rgb(${POWERS[pw2].rgb})`; ctx.fill();
-      ctx.strokeStyle = 'rgba(10, 8, 30, 0.9)'; ctx.lineWidth = 1.5; ctx.stroke();
-    }
-    const pr = Math.max(1.4, Math.min(ph * 0.065, room / 16)), gap = Math.min(pr * 2.9, (room - pr * 2) / (MAX_ECHOES - 1));
-    for (let e = 0; e < MAX_ECHOES; e++) {
-      ctx.beginPath(); ctx.arc(nx + pr + e * gap, cy + ph * 0.2, pr, 0, Math.PI * 2);
-      ctx.fillStyle = b.power === 'frenzy' || e < b.echoes ? b.color : 'rgba(214, 208, 255, 0.16)'; ctx.fill();
-    }
-    if (mine) {
-      // your own: a little arrow under the pill
-      youMarker(x + pw / 2, y + ph + 1, 4, b.rgb);
-    }
-    if (b.out) {
-      ctx.font = `700 ${Math.round(ph * 0.36)}px ${HEAD}`;
-      const nw = ctx.measureText(b.name).width;
-      ctx.strokeStyle = '#f4f1ff'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(nx - 2, cy - ph * 0.15); ctx.lineTo(nx + nw + 2, cy - ph * 0.15); ctx.stroke();
-      roundRect(x, y, pw, ph, ph / 2);
-      ctx.fillStyle = 'rgba(6, 5, 20, 0.55)'; ctx.fill();
-    }
-  }
-
-  // countdown, banners and split-screen lines over the middle of the screen
-  function drawHudMiddle(size) {
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const mid = oy + (arena.h * PX) / 2;
+  // the countdown, banners and split-screen lines over the middle of the screen
+  function drawHudMiddle(u) {
+    const mid = H * 0.44, C = Hud.C;
     if (guide) return;   // (the controls guide is drawn over everything instead)
-    if (countdown > 0 && bigArena) {
-      // a big battle: a title over the countdown with every bat's colour along it
-      const ty = mid - size * 4.75, fs = size * 1.25;
-      ctx.font = `700 ${fs}px ${HEAD}`;
-      const text = `${bats.length}-BAT BRAWL`, tw = ctx.measureText(text).width;
-      ctx.fillStyle = 'rgba(5, 6, 15, 0.9)'; ctx.fillText(text, W / 2, ty + 3);
-      ctx.fillStyle = '#ffe278'; ctx.fillText(text, W / 2, ty);
-      const half = Math.ceil(bats.length / 2);
-      bats.forEach((b, k) => {
-        const side = k < half ? -1 : 1, j = k < half ? half - 1 - k : k - half;
-        const cx = W / 2 + side * (tw / 2 + fs * 0.6 + j * fs * 0.75), r = fs * 0.24 * (1 + 0.15 * Math.sin(clock * 6 + k));
-        glow(cx, ty, r * 3, b.rgb, 0.35);
-        ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(cx, ty, r, 0, Math.PI * 2); ctx.fill();
-      });
-    }
     if (countdown > 0) {
-      ctx.font = `700 ${size * 4.5}px ${HEAD}`;
-      ctx.fillStyle = 'rgba(5, 6, 15, 0.9)';
-      ctx.fillText(String(Math.ceil(countdown)), W / 2, mid - size * 1.5 + 5);
-      ctx.fillStyle = '#f4f1ff';
-      ctx.fillText(String(Math.ceil(countdown)), W / 2, mid - size * 1.5);
-      ctx.font = `600 ${size}px ${FONT}`;
-      ctx.fillStyle = 'rgba(232, 236, 255, 0.9)';
-      ctx.fillText(rule === 'survivor'
-        ? `Last Bat Standing: get chomped and you're out for the round. First to ${winScore} round win${winScore === 1 ? '' : 's'}.`
-        : `Bite a rival to chomp it (stun it with a squeak first). First to ${winScore} bites wins.`, W / 2, mid + size * 1.4);
-      ctx.fillStyle = 'rgba(232, 236, 255, 0.65)';
-      ctx.font = `600 ${size * 0.8}px ${FONT}`;
-      const how = localCount === 1
-        ? (Prefs.touch ? 'Drag to fly · tap to squeak · BITE·DASH to bite · JUMP over walls, echoes and bites (3 jumps)'
-          : 'WASD or arrows to fly · F to squeak · G to bite·dash · R to jump (3 jumps) · E to use a power · Esc to pause')
-        : `Each player owns ${['', 'the screen', 'half', 'a third', 'a quarter'][localCount]} of the screen · tap to squeak · flick to dash`;
-      ctx.fillText(how, W / 2, mid + size * 2.7);
-      const mk = mapInfoKey();
-      if (['lava', 'moss', 'ice', 'xtreme'].includes(mk)) ctx.fillText(`${MAP_INFO[mk].title}: ${MAP_INFO[mk].short}`, W / 2, mid + size * 3.9);
-      else ctx.fillText(powerFreq && powerOn.some((t) => POWERS[t].special)
-        ? 'Squeak just before a rival\'s echo hits you to PARRY it · special power-ups get their own POWER button'
-        : 'Squeak just before a rival\'s echo hits you to PARRY it · grab glowing power-ups', W / 2, mid + size * 3.9);
-    } else if (banner && !(lavaWarn > 0 && countdown <= 0)) {   // (the lava's 3-2-1 has the screen to itself)
-      const pop = banner.big ? 1 + 0.25 * Math.max(0, 1 - (5.2 - 3 - banner.t) * 4) : 1;
-      ctx.font = `700 ${size * 2 * pop}px ${HEAD}`;
-      ctx.fillStyle = `rgba(5, 6, 15, ${Math.min(0.9, banner.t * 2)})`;
-      ctx.fillText(banner.text, W / 2, mid + 4);
-      // a big battle's banner flashes through every bat's colour
-      const rgb = banner.big ? bats[Math.floor(clock * 8) % bats.length].rgb : banner.rgb;
-      ctx.fillStyle = `rgba(${rgb}, ${Math.min(1, banner.t * 2)})`;
-      ctx.fillText(banner.text, W / 2, mid);
+      // a call closing in on the number: each second is one ring
+      const f = countdown - Math.floor(countdown), n = Math.ceil(countdown);
+      Hud.shade(ctx, W / 2, mid, 240 * u, 120 * u, 0.5);
+      ctx.strokeStyle = `rgba(${C.teal}, ${0.65 * (1 - f)})`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(W / 2, mid, (40 + 62 * f) * u, 0, Math.PI * 2); ctx.stroke();
+      Hud.title(ctx, String(n), W / 2, mid + 2 * u, 62 * u, { align: 'center' });
+      const k = mapInfoKey(), rules = rule === 'survivor' ? `One bite and you are out. First to ${winScore} round${winScore === 1 ? '' : 's'}` : `First to ${winScore} bite${winScore === 1 ? '' : 's'}`;
+      Hud.text(ctx, rules, W / 2, mid + 62 * u, 17 * u, { align: 'center' }); Hud.text(ctx, MAP_INFO[k].short, W / 2, mid + 84 * u, 14.5 * u, { align: 'center', a: 0.75 });
+      if (bigArena) { const text = `${bats.length} bats tonight`; Hud.title(ctx, text, W / 2, mid - 74 * u, 24 * u, { align: 'center' }); bats.forEach((b, i) => { ctx.fillStyle = `rgb(${b.rgb})`; ctx.beginPath(); ctx.arc(W / 2 + (i - (bats.length - 1) / 2) * 17 * u, mid - 52 * u, 3.4 * u, 0, Math.PI * 2); ctx.fill(); }); }
+    } else if (banner && !(lavaWarn > 0)) {   // (the lava's 3-2-1 has the screen to itself)
+      const a = Math.min(1, banner.t * 2), t = banner.big ? bats[Math.floor(clock * 3) % bats.length].rgb : Hud.mute(banner.rgb, 0.7), words = banner.text.length > 3 && banner.text === banner.text.toUpperCase() ? banner.text[0] + banner.text.slice(1).toLowerCase() : banner.text;
+      Hud.shade(ctx, W / 2, H * 0.27, 230 * u, 44 * u, 0.42 * a); Hud.title(ctx, words, W / 2, H * 0.27, 32 * u, { align: 'center', color: t, a });
     }
-    // into the lava (Xtreme): GET ON A BLOCK! and a big 3-2-1
-    if (lavaWarn > 0 && countdown <= 0 && !over) {
-      const n = Math.ceil(lavaWarn), f = lavaWarn - Math.floor(lavaWarn), pop = 1 + 0.35 * Math.max(0, f - 0.7) / 0.3;
-      const ty = mid - size * 2.2;
-      ctx.font = `800 ${size * 1.5}px ${HEAD}`;
-      ctx.fillStyle = 'rgba(20, 4, 0, 0.85)'; ctx.fillText('GET ON A BLOCK!', W / 2, ty + 3);
-      ctx.fillStyle = `rgba(255, ${150 + Math.floor(60 * Math.sin(clock * 12))}, 60, 1)`; ctx.fillText('GET ON A BLOCK!', W / 2, ty);
-      ctx.font = `800 ${size * 3.6 * pop}px ${HEAD}`;
-      ctx.fillStyle = 'rgba(20, 4, 0, 0.85)'; ctx.fillText(String(n), W / 2, ty + size * 3 + 4);
-      ctx.fillStyle = '#ffe0a0'; ctx.fillText(String(n), W / 2, ty + size * 3);
-    }
-    // out of this round: say so, and whose flight we're following
+    // into the lava (Xtreme): get on a block, 3, 2, 1
+    if (lavaWarn > 0 && countdown <= 0 && !over) { Hud.shade(ctx, W / 2, H * 0.3, 240 * u, 90 * u, 0.5); Hud.title(ctx, 'Get on a block', W / 2, H * 0.25, 28 * u, { align: 'center', color: C.amber }); Hud.title(ctx, String(Math.ceil(lavaWarn)), W / 2, H * 0.25 + 48 * u, 50 * u, { align: 'center' }); }
+    // out of this round: whose flight we are following
     if (countdown <= 0 && spectating() && !roundEnd) {
-      const w = watched();
-      ctx.font = `700 ${size * 0.95}px ${HEAD}`;
-      const more = bats.filter((b) => !b.out).length > 1;
-      const text = w ? `Watching ${w.name}` : "You're out · watching";
-      const hint = more ? (Prefs.touch ? 'tap to switch' : 'Space / click to switch') : '';
-      ctx.font = `700 ${size * 0.9}px ${HEAD}`;
-      const t1 = ctx.measureText(text).width;
-      ctx.font = `600 ${size * 0.75}px ${FONT}`;
-      const t2 = hint ? ctx.measureText(' · ' + hint).width : 0;
-      const tw = t1 + t2 + 30, th = size * 1.7, ty = Math.max(H * 0.2, 8 + Math.max(30, Math.min(40, H * 0.085)) + 14);
-      pill(W / 2 - tw / 2, ty, tw, th, w ? `rgba(${w.rgb}, 0.8)` : 'rgba(150, 130, 255, 0.75)', 6);
-      ctx.textAlign = 'left';
-      ctx.font = `700 ${size * 0.9}px ${HEAD}`;
-      ctx.fillStyle = w ? `rgb(${w.rgb})` : '#f4f1ff';
-      ctx.fillText(text, W / 2 - tw / 2 + 15, ty + th / 2 + 1);
-      if (hint) {
-        ctx.font = `600 ${size * 0.75}px ${FONT}`;
-        ctx.fillStyle = 'rgba(232, 236, 255, 0.8)';
-        ctx.fillText(' · ' + hint, W / 2 - tw / 2 + 15 + t1, ty + th / 2 + 1);
-      }
-      ctx.textAlign = 'center';
+      const w = watched(), more = bats.filter((b) => !b.out).length > 1, y = Hud.edges().t + 58 * u;
+      Hud.title(ctx, w ? `Watching ${w.name}` : 'You are out', W / 2, y, 21 * u, { align: 'center', color: w ? w.rgb : C.ink });
+      if (more) Hud.text(ctx, Prefs.touch ? 'Tap for the next bat' : 'Space for the next bat', W / 2, y + 21 * u, 14 * u, { align: 'center', a: 0.75 });
     }
     if (localCount > 1 && countdown > 0) {
-      ctx.strokeStyle = 'rgba(232, 236, 255, 0.18)';
-      ctx.setLineDash([6, 8]);
-      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(240, 234, 224, 0.18)'; ctx.lineWidth = 1; ctx.beginPath();
       if (localCount === 4) { ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); }
       else for (let k = 1; k < localCount; k++) { ctx.moveTo((W * k) / localCount, 0); ctx.lineTo((W * k) / localCount, H); }
       ctx.stroke();
-      ctx.setLineDash([]);
     }
   }
 
@@ -4649,10 +4211,7 @@
       let dx = s.x - s.sx, dy = s.y - s.sy;
       const len = Math.hypot(dx, dy);
       if (len > STICK_RANGE) { dx *= STICK_RANGE / len; dy *= STICK_RANGE / len; }
-      ctx.strokeStyle = `rgba(${me.rgb}, 0.3)`; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(bx, by, STICK_RANGE, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = `rgba(${me.rgb}, 0.3)`;
-      ctx.beginPath(); ctx.arc(bx + dx, by + dy, 20, 0, Math.PI * 2); ctx.fill();
+      Hud.stick(ctx, bx, by, dx, dy, STICK_RANGE, me.rgb);
     }
   }
 

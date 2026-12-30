@@ -388,13 +388,13 @@
 
   // the DASH button, bottom right on touch screens (in the same spot as in battle)
   const Prefs = window.EchoPrefs;
-  const dashButton = () => ({ x: W - 64, y: H - Math.max(124, H * 0.3), r: 42 });
+  const dashButton = () => window.EchoHud.buttons(W, H).main;
   const inDashButton = (cx, cy) => {
     const rect = canvas.getBoundingClientRect(), b = dashButton();
     return Math.hypot(cx - rect.left - b.x, cy - rect.top - b.y) < b.r + 8;
   };
   // the SLASH button sits to the left of DASH, a little lower
-  const slashButton = () => { const d = dashButton(); return { x: d.x - d.r - 50, y: Math.min(H - 44, d.y + 34), r: 34 }; };
+  const slashButton = () => window.EchoHud.buttons(W, H).left;
   const inSlashButton = (cx, cy) => {
     const rect = canvas.getBoundingClientRect(), b = slashButton();
     return Math.hypot(cx - rect.left - b.x, cy - rect.top - b.y) < b.r + 8;
@@ -1526,7 +1526,7 @@
   function drawHeartPickup(hh, x, y) {
     const beat = 1 + 0.12 * Math.max(0, Math.sin(clock * 6 + hh.phase)) ** 6;
     glow(x, y, PX * 1.1, COL.heart, 0.45 + 0.15 * Math.sin(clock * 3 + hh.phase));
-    heart(x, y, PX * 0.24 * beat, true, ctx);
+    Hud.heartPath(ctx, x, y, PX * 0.24 * beat); ctx.fillStyle = `rgb(${Hud.C.rose})`; ctx.fill();
     ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
     ctx.beginPath(); ctx.ellipse(x - PX * 0.09 * beat, y - PX * 0.08 * beat, PX * 0.05, PX * 0.035, -0.6, 0, Math.PI * 2); ctx.fill();
     for (let k = 0; k < 4; k++) {
@@ -1548,7 +1548,7 @@
     if (a <= 0) return;
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.font = `700 ${Math.round(Math.max(15, PX * 0.42) * sc)}px ${HUD_FONT}`;
+    ctx.font = `700 ${Math.round(Math.max(15, PX * 0.42) * sc)}px ${Hud.TEXT}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10, 6, 30, 0.85)';
     ctx.strokeText(p.text, x, y);
@@ -1615,254 +1615,39 @@
     ctx.fill();
   }
 
-  const HUD_FONT = '"Fredoka", "Nunito", system-ui, sans-serif';
-  // Glass pills like the battle scoreboard: hearts and moths top-left, echoes
-  // top-right, the run's distance under the pause button
-  // glass pill shapes for the HUD, drawn on whichever context is given
-  function hudShapes(ctx) {
-    const roundRect = (x, y, w, h, r) => {
-      ctx.beginPath();
-      ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-      ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-    };
-    const pill = (x, y, w, h, edge, blur = 10) => {
-      const g = ctx.createLinearGradient(0, y, 0, y + h);
-      g.addColorStop(0, 'rgba(26, 22, 64, 0.78)');
-      g.addColorStop(1, 'rgba(8, 8, 26, 0.82)');
-      ctx.fillStyle = g;
-      roundRect(x, y, w, h, h / 2); ctx.fill();
-      // soft halo from wide faint strokes (canvas shadows are slow on phones)
-      const a0 = ctx.globalAlpha;
-      ctx.strokeStyle = edge;
-      ctx.globalAlpha = a0 * 0.01 * blur; ctx.lineWidth = 11; ctx.stroke();
-      ctx.globalAlpha = a0 * 0.022 * blur; ctx.lineWidth = 6; ctx.stroke();
-      ctx.globalAlpha = a0; ctx.lineWidth = 2; ctx.stroke();
-    };
-    return { roundRect, pill };
-  }
-  const hudPillH = () => Math.max(30, Math.min(40, H * 0.085));
-  const echoColor = () => (moka.echoes <= 2 || (moka.noEcho > 0 && Math.floor(moka.noEcho * 10) % 2 === 0) ? COL.danger : COL.wall);
-
-  // Glass pills like the battle scoreboard: hearts and moths top-left, echoes
-  // top-right, the run's distance under the pause button. They only change when
-  // a number does, so they're drawn into a cached layer that is stamped each frame.
-  let hudLayer = null;
+  // ---- What the player sees over the cave (drawn with hud.js) ----------------------
+  const Hud = window.EchoHud;
+  const echoLow = () => moka.echoes <= 2 || (moka.noEcho > 0 && Math.floor(moka.noEcho * 10) % 2 === 0);
   function drawHud() {
-    const ph = hudPillH(), stripH = Math.ceil(58 + ph + 14);
-    const key = [W, H, DPR, mode, moka.hearts, moka.hurt > 0, stats.moths, L.moths.length, moka.echoes, echoColor(), mode === 'run' ? runDistance() : 0].join();
-    if (!hudLayer) { const c = document.createElement('canvas'); hudLayer = { c, g: c.getContext('2d'), key: '' }; }
-    if (hudLayer.key !== key) {
-      const { c, g } = hudLayer;
-      if (c.width !== Math.round(W * DPR) || c.height !== Math.round(stripH * DPR)) { c.width = Math.round(W * DPR); c.height = Math.round(stripH * DPR); }
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.clearRect(0, 0, c.width, c.height);
-      g.setTransform(DPR, 0, 0, DPR, 0, 0);
-      hudTop(g, ph);
-      hudLayer.key = key;
-    }
-    ctx.drawImage(hudLayer.c, 0, 0, W, stripH);
+    if (mapOpen) return;
+    const e = Hud.edges(), u = Hud.unit(H), hs = 7.4 * u, x = e.l, y = e.t + 9 * u, starting = hintTimer > 0;
+    const lost = Hud.since('cave-h', moka.hearts), ah = Hud.fade('cave-h', moka.hearts, { keep: moka.hearts <= 1 || starting, rest: 0.72 });
+    const ae = Hud.fade('cave-e', moka.echoes, { keep: moka.echoes <= 3 || starting, rest: 0.55 });
+    const got = mode === 'run' ? `${stats.moths}` : `${stats.moths} / ${L.moths.length}`, am = Hud.fade('cave-m', stats.moths, { keep: starting, rest: 0.5 });
+    if (ah + ae > 0.02) Hud.shade(ctx, x + 40 * u, y + 8 * u, 150 * u, 54 * u, 0.36 * Math.max(ah, ae));
+    const hw = ah > 0 ? Hud.hearts(ctx, x, y, hs, moka.hearts, MAX_HEARTS, { a: ah, lost }) : MAX_HEARTS * hs * 2.7;
+    if (am > 0) Hud.count(ctx, 'moth', got, x + hw + 10 * u, y, 14.5 * u, { a: am });
+    if (ae > 0) Hud.wave(ctx, x, y + 21 * u, 96 * u, 15 * u, moka.echoes, MAX_ECHOES, { a: ae, low: echoLow() });
+    if (mode === 'run') Hud.text(ctx, `${runDistance()} m`, W / 2, e.t + 10 * u, 21 * u, { align: 'center', a: 0.92 });
     drawHint();
   }
-
-  function hudTop(ctx, ph) {
-    const { roundRect, pill } = hudShapes(ctx);
-    const pad = 10, top = 8, cy = top + ph / 2;
-    ctx.textBaseline = 'middle';
-
-    // hearts and moths
-    const hs = ph * 0.2, hg = ph * 0.56;
-    ctx.font = `700 ${Math.round(ph * 0.42)}px ${HUD_FONT}`;
-    const mothText = mode === 'run' ? `${stats.moths}` : `${stats.moths} / ${L.moths.length}`;
-    // bonus hearts from hidden pickups get extra slots, with a gold rim
-    const slots = Math.max(MAX_HEARTS, moka.hearts);
-    const lw = ph * 0.45 + slots * hg + ph * 0.35 + ph * 0.55 + ctx.measureText(mothText).width + ph * 0.45;
-    pill(pad, top, lw, ph, moka.hurt > 0 ? `rgb(${COL.danger})` : 'rgba(150, 125, 255, 0.85)');
-    for (let i = 0; i < slots; i++) {
-      const hx = pad + ph * 0.45 + hg * (i + 0.5) - hg * 0.1;
-      heart(hx, cy, hs * 1.15, i < moka.hearts, ctx);
-      if (i >= MAX_HEARTS) { ctx.strokeStyle = 'rgba(255, 214, 120, 0.95)'; ctx.lineWidth = 1.5; ctx.stroke(); }
-    }
-    const dx = pad + ph * 0.45 + slots * hg + ph * 0.05;
-    ctx.fillStyle = 'rgba(214, 208, 255, 0.2)';
-    ctx.fillRect(dx, cy - ph * 0.25, 1.5, ph * 0.5);
-    const mx = dx + ph * 0.42;
-    const mg = ctx.createRadialGradient(mx, cy, 0, mx, cy, ph * 0.45);
-    mg.addColorStop(0, `rgba(${COL.moth}, 0.45)`); mg.addColorStop(1, `rgba(${COL.moth}, 0)`);
-    ctx.fillStyle = mg; ctx.fillRect(mx - ph * 0.45, cy - ph * 0.45, ph * 0.9, ph * 0.9);
-    ctx.fillStyle = `rgb(${COL.moth})`;
-    ctx.beginPath();
-    ctx.ellipse(mx - ph * 0.08, cy, ph * 0.1, ph * 0.065, -0.5, 0, Math.PI * 2);
-    ctx.ellipse(mx + ph * 0.08, cy, ph * 0.1, ph * 0.065, 0.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#efeaff';
-    ctx.textAlign = 'left';
-    ctx.fillText(mothText, mx + ph * 0.28, cy + 1);
-
-    // echoes left: the count in a lozenge, then a row of pips
-    const ecol = echoColor();
-    const pr = Math.max(2.2, ph * 0.07), gap = pr * 2.55;
-    ctx.font = `600 ${Math.round(ph * 0.28)}px ${HUD_FONT}`;
-    const label = 'ECHOES', lbw = ctx.measureText(label).width;
-    const sh = ph * 0.66, sw = sh * 1.45;
-    const rw = ph * 0.2 + sw + ph * 0.25 + lbw + ph * 0.3 + (MAX_ECHOES - 1) * gap + pr * 2 + ph * 0.42;
-    const rx = W - pad - rw;
-    pill(rx, top, rw, ph, `rgba(${ecol}, 0.85)`);
-    const sx = rx + ph * 0.2;
-    roundRect(sx, cy - sh / 2, sw, sh, sh / 2);
-    ctx.fillStyle = `rgb(${ecol})`; ctx.fill();
-    ctx.globalAlpha = 0.25; ctx.strokeStyle = `rgb(${ecol})`; ctx.lineWidth = 5; ctx.stroke(); ctx.globalAlpha = 1;
-    ctx.fillStyle = '#0c1430';
-    ctx.textAlign = 'center';
-    ctx.font = `700 ${Math.round(sh * 0.72)}px ${HUD_FONT}`;
-    ctx.fillText(String(moka.echoes), sx + sw / 2, cy + 1);
-    ctx.textAlign = 'left';
-    ctx.font = `600 ${Math.round(ph * 0.28)}px ${HUD_FONT}`;
-    ctx.fillStyle = 'rgba(214, 208, 255, 0.75)';
-    ctx.fillText(label, sx + sw + ph * 0.25, cy + 1);
-    const px0 = rx + rw - ph * 0.42 - pr - (MAX_ECHOES - 1) * gap;
-    for (let i = 0; i < MAX_ECHOES; i++) {
-      ctx.beginPath(); ctx.arc(px0 + i * gap, cy, pr, 0, Math.PI * 2);
-      ctx.fillStyle = i < moka.echoes ? `rgb(${ecol})` : 'rgba(214, 208, 255, 0.16)';
-      ctx.fill();
-    }
-
-    if (mode === 'run') {
-      // distance, in a small pill under the pause button
-      ctx.font = `700 ${Math.round(ph * 0.4)}px ${HUD_FONT}`;
-      const txt = `${runDistance()} m`, dh = ph * 0.78, dw = Math.max(dh * 2.4, ctx.measureText(txt).width + dh);
-      const dy = 58;
-      pill(W / 2 - dw / 2, dy, dw, dh, 'rgba(120, 255, 170, 0.75)', 8);
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#efeaff';
-      ctx.fillText(txt, W / 2, dy + dh / 2 + 1);
-    }
-  }
-
-  // The DASH button: the battle's glassy violet disc, its ring filling up again
-  // while the dash recharges
-  function drawDashButton() {
-    const b = dashButton(), ready = moka.dashCd <= 0, k = ready ? 1 : 0.55;
-    const g = ctx.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.4, b.r * 0.1, b.x, b.y, b.r);
-    g.addColorStop(0, `rgba(120, 90, 235, ${0.55 * k})`);
-    g.addColorStop(1, `rgba(36, 22, 92, ${0.72 * k})`);
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
-    // soft halo from wide faint strokes (canvas shadows are slow on phones)
-    if (ready) {
-      ctx.strokeStyle = 'rgba(160, 120, 255, 1)';
-      ctx.globalAlpha = 0.1; ctx.lineWidth = 12.5; ctx.stroke();
-      ctx.globalAlpha = 0.22; ctx.lineWidth = 7.5; ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-    ctx.strokeStyle = 'rgba(80, 60, 160, 0.7)'; ctx.lineWidth = 3.5; ctx.stroke();
-    ctx.strokeStyle = '#a68bff';
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, 1 - moka.dashCd / DASH_COOLDOWN)); ctx.stroke();
-    ctx.font = `700 ${Math.round(b.r * 0.4)}px ${HUD_FONT}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = ready ? '#f4f1ff' : 'rgba(244, 241, 255, 0.45)';
-    ctx.fillText('DASH', b.x, b.y - b.r * 0.12);
-    // a little flying-bat silhouette under the word
-    const x = b.x, y = b.y + b.r * 0.38, s = b.r * 0.31;
-    ctx.fillStyle = ready ? '#8f6dff' : 'rgba(143, 109, 255, 0.45)';
-    ctx.beginPath();
-    ctx.moveTo(x, y - s * 0.22);
-    ctx.lineTo(x - s * 0.14, y - s * 0.42); ctx.lineTo(x - s * 0.2, y - s * 0.2);
-    ctx.quadraticCurveTo(x - s * 0.6, y - s * 0.5, x - s, y - s * 0.38);
-    ctx.quadraticCurveTo(x - s * 0.8, y - s * 0.1, x - s * 0.82, y + s * 0.12);
-    ctx.quadraticCurveTo(x - s * 0.62, y - s * 0.02, x - s * 0.5, y + s * 0.16);
-    ctx.quadraticCurveTo(x - s * 0.36, y + s * 0.02, x - s * 0.2, y + s * 0.3);
-    ctx.lineTo(x, y + s * 0.42);
-    ctx.lineTo(x + s * 0.2, y + s * 0.3);
-    ctx.quadraticCurveTo(x + s * 0.36, y + s * 0.02, x + s * 0.5, y + s * 0.16);
-    ctx.quadraticCurveTo(x + s * 0.62, y - s * 0.02, x + s * 0.82, y + s * 0.12);
-    ctx.quadraticCurveTo(x + s * 0.8, y - s * 0.1, x + s, y - s * 0.38);
-    ctx.quadraticCurveTo(x + s * 0.6, y - s * 0.5, x + s * 0.2, y - s * 0.2);
-    ctx.lineTo(x + s * 0.14, y - s * 0.42);
-    ctx.closePath(); ctx.fill();
-  }
-
-  // The SLASH button: a smaller glassy disc next to DASH, a white wing-swoosh on it
-  function drawSlashButton() {
-    const b = slashButton(), ready = moka.slashCd <= 0, k = ready ? 1 : 0.55;
-    const g = ctx.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.4, b.r * 0.1, b.x, b.y, b.r);
-    g.addColorStop(0, `rgba(90, 170, 235, ${0.55 * k})`);
-    g.addColorStop(1, `rgba(20, 50, 100, ${0.72 * k})`);
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
-    if (ready) {
-      ctx.strokeStyle = 'rgba(120, 210, 255, 1)';
-      ctx.globalAlpha = 0.1; ctx.lineWidth = 11; ctx.stroke();
-      ctx.globalAlpha = 0.22; ctx.lineWidth = 6.5; ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-    ctx.strokeStyle = 'rgba(50, 110, 170, 0.7)'; ctx.lineWidth = 3; ctx.stroke();
-    ctx.strokeStyle = '#7fd4ff';
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, 1 - moka.slashCd / SLASH_COOLDOWN)); ctx.stroke();
-    ctx.font = `700 ${Math.round(b.r * 0.42)}px ${HUD_FONT}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = ready ? '#f1fbff' : 'rgba(241, 251, 255, 0.45)';
-    ctx.fillText('BITE', b.x, b.y + b.r * 0.32);
-    window.EchoChomp?.icon(ctx, b.x, b.y - b.r * 0.2, b.r * 0.34, ready);
-  }
-
+  // the buttons: only an icon and a thin ring. Bite lights up when something is close enough
+  const biteWorth = () => (L.hazards || []).some((m) => isMonster(m) && !m.ko && Math.hypot(m.x - moka.x, m.y - moka.y) < 2.6);
+  function drawDashButton() { if (!mapOpen) Hud.button(ctx, dashButton(), 'dash', { ready: 1 - moka.dashCd / DASH_COOLDOWN, color: Hud.C.teal, id: 'cave-dash' }); }
+  function drawSlashButton() { if (!mapOpen) Hud.button(ctx, slashButton(), 'bite', { ready: 1 - moka.slashCd / SLASH_COOLDOWN, color: Hud.C.amber, lit: biteWorth(), id: 'cave-bite' }); }
+  // the first seconds of a cave: its name, and how to fly
   function drawHint() {
     if (!(hintTimer > 0 && state === 'play')) return;
-    const { pill } = hudShapes(ctx);
-    const size = Math.max(14, Math.min(20, H / 26));
-    ctx.textBaseline = 'middle';
-    // first-time hint, in an info pill along the bottom with lines reaching out
-    {
-      const k = Math.min(1, hintTimer);
-      ctx.globalAlpha = k;
-      ctx.font = `600 ${Math.round(size * 0.78)}px ${HUD_FONT}`;
-      const hint = Prefs.touch ? 'DRAG TO FLY  ·  TAP TO SQUEAK  ·  DASH  ·  BITE' : 'ARROWS TO FLY  ·  SPACE SQUEAK  ·  G DASH  ·  H BITE';
-      const iw = ctx.measureText(hint).width + 40, ih = size * 1.55, iy = H - ih - 10, ly = iy + ih / 2, ll = Math.min(48, W * 0.05);
-      ctx.strokeStyle = 'rgba(150, 130, 255, 0.45)'; ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(W / 2 - iw / 2 - 12, ly); ctx.lineTo(W / 2 - iw / 2 - 12 - ll, ly);
-      ctx.moveTo(W / 2 + iw / 2 + 12, ly); ctx.lineTo(W / 2 + iw / 2 + 12 + ll, ly);
-      ctx.stroke();
-      pill(W / 2 - iw / 2, iy, iw, ih, 'rgba(150, 130, 255, 0.75)', 8);
-      ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(234, 230, 255, 0.9)';
-      ctx.fillText(hint, W / 2, ly + 1);
-      if (mode === 'run') {
-        ctx.font = `600 ${Math.round(size * 0.85)}px ${HUD_FONT}`;
-        ctx.fillStyle = 'rgba(234, 230, 255, 0.9)';
-        ctx.fillText('Keep moving right. The dark is coming.', W / 2, iy - size * 0.9);
-      } else if (L.def.name) {
-        // which cave this is, e.g. "Cave 2: The Hollows"
-        ctx.font = `700 ${Math.round(size * 0.95)}px ${HUD_FONT}`;
-        ctx.fillStyle = 'rgba(234, 230, 255, 0.95)';
-        ctx.fillText(L.def.name, W / 2, iy - size * 0.95);
-      }
-      ctx.globalAlpha = 1;
-    }
+    const a = Math.min(1, hintTimer), u = Hud.unit(H), e = Hud.edges(), K = Hud.keyFor;
+    const [n, name] = String(L.def.name || '').includes(':') ? L.def.name.split(':') : ['', L.def.name];
+    Hud.chapter(ctx, W, H, mode === 'run' ? 'Cave Run' : (name || 'The cave').trim(), mode === 'run' ? 'Keep moving. The dark is right behind you.' : n, a);
+    Hud.controls(ctx, Prefs.touch ? [{ icon: 'body', text: 'Drag to fly' }, { icon: 'echo', text: 'Tap to call' }] : [{ key: K('fly', '\u2190\u2191\u2193\u2192'), text: 'Fly' }, { key: K('squeak', 'Space'), text: 'Call' }, { key: K('dash', 'G'), text: 'Dash' }, { key: K('bite', 'H'), text: 'Bite' }], W / 2, H - e.b - 14 * u, 15 * u, a);
   }
-
-  function heart(x, y, s, full, ctx = canvas.getContext('2d')) {
-    ctx.beginPath();
-    ctx.moveTo(x, y + s * 0.8);
-    ctx.bezierCurveTo(x - s * 1.2, y - s * 0.1, x - s * 0.6, y - s * 1.1, x, y - s * 0.35);
-    ctx.bezierCurveTo(x + s * 0.6, y - s * 1.1, x + s * 1.2, y - s * 0.1, x, y + s * 0.8);
-    if (full) {
-      ctx.fillStyle = '#ff6b8a'; ctx.fill();
-      ctx.globalAlpha = 0.25; ctx.strokeStyle = '#ff6b8a'; ctx.lineWidth = 4; ctx.stroke(); ctx.globalAlpha = 1;
-    } else { ctx.strokeStyle = 'rgba(255, 120, 150, 0.45)'; ctx.lineWidth = 1.5; ctx.stroke(); }
-  }
-
   function drawStick() {
     if (!stick || !stick.moved) return;
-    const rect = canvas.getBoundingClientRect();
-    const bx = stick.sx - rect.left, by = stick.sy - rect.top;
-    let dx = stick.x - stick.sx, dy = stick.y - stick.sy;
-    const len = Math.hypot(dx, dy);
+    const rect = canvas.getBoundingClientRect(); let dx = stick.x - stick.sx, dy = stick.y - stick.sy; const len = Math.hypot(dx, dy);
     if (len > STICK_RANGE) { dx *= STICK_RANGE / len; dy *= STICK_RANGE / len; }
-    ctx.strokeStyle = 'rgba(232, 236, 255, 0.18)';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(bx, by, STICK_RANGE, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = 'rgba(232, 236, 255, 0.22)';
-    ctx.beginPath(); ctx.arc(bx + dx, by + dy, 20, 0, Math.PI * 2); ctx.fill();
+    Hud.stick(ctx, stick.sx - rect.left, stick.sy - rect.top, dx, dy, STICK_RANGE);
   }
 
   // ---- The cave map (Explore and Co-op Explore) -----------------------------------
@@ -1952,7 +1737,7 @@
       return t;
     }
 
-    const FONT = '"Fredoka", "Nunito", system-ui, sans-serif';
+    const FONT = window.EchoHud.TEXT;
     function rr(g, x, y, w, h, r) {
       g.beginPath();
       g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
@@ -2096,38 +1881,18 @@
       const u = Math.max(0.9, Math.min(1.5, Math.min(W / 667, H / 308)));
       const f = info.fog, wall = info.wall;
       g.clearRect(0, 0, W, H);
-      g.fillStyle = `rgba(3, 4, 14, ${info.coop ? 0.25 : 0.55})`;
+      g.fillStyle = `rgba(6, 10, 16, ${info.coop ? 0.72 : 0.88})`;
       g.fillRect(0, 0, W, H);
-      // the glass card
-      const cx0 = 8, cy0 = 6, cw = W - 16, ch = H - 12, cr = 16 * u;
-      const bg = g.createLinearGradient(0, cy0, 0, cy0 + ch);
-      const al = info.coop ? 0.8 : 0.92;
-      bg.addColorStop(0, `rgba(22, 20, 62, ${al})`); bg.addColorStop(1, `rgba(7, 7, 24, ${al + 0.04})`);
-      rr(g, cx0, cy0, cw, ch, cr); g.fillStyle = bg; g.fill();
-      const edge = info.danger && Math.floor(now * 6) % 2 === 0 ? '255, 84, 104' : wall;
-      g.strokeStyle = `rgb(${edge})`;
-      g.globalAlpha = 0.1; g.lineWidth = 12; g.stroke();
-      g.globalAlpha = 0.22; g.lineWidth = 6; g.stroke();
-      g.globalAlpha = 0.9; g.lineWidth = 2; g.stroke();
-      g.globalAlpha = 1;
-
-      // title, and how to close it
-      const hy = cy0 + 17 * u;
-      g.textBaseline = 'middle'; g.textAlign = 'left';
-      g.font = `700 ${Math.round(10 * u)}px ${FONT}`;
-      const chip = 'MAP', chw = g.measureText(chip).width + 14 * u, chx = cx0 + 14 * u;
-      rr(g, chx, hy - 8 * u, chw, 16 * u, 8 * u); g.fillStyle = `rgb(${wall})`; g.fill();
-      g.fillStyle = '#0c1430'; g.fillText(chip, chx + 7 * u, hy + 0.5);
-      g.font = `700 ${Math.round(15 * u)}px ${FONT}`; g.fillStyle = '#f2efff';
-      const tx = chx + chw + 8 * u;
-      g.fillText(info.title || 'Cave', tx, hy + 0.5);
-      let sx = tx + g.measureText(info.title || 'Cave').width + 10 * u;
-      if (info.sub) { g.font = `600 ${Math.round(11 * u)}px ${FONT}`; g.fillStyle = 'rgba(214, 208, 255, 0.75)'; g.fillText(info.sub, sx, hy + 1); sx += g.measureText(info.sub).width; }
-      g.textAlign = 'right'; g.font = `600 ${Math.round(10.5 * u)}px ${FONT}`; g.fillStyle = 'rgba(214, 208, 255, 0.6)';
-      if (cx0 + cw - 14 * u - g.measureText(info.hint || '').width > sx + 12) g.fillText(info.hint || '', cx0 + cw - 14 * u, hy + 1);
+      // no card: the cave darkens and the chart lies on it
+      const HU = window.EchoHud, cx0 = HU.edges().l, cy0 = HU.edges().t, cw = W - cx0 - HU.edges().r, ch = H - cy0 - HU.edges().b;
+      const hy = cy0 + 11 * u, tw = HU.title(g, info.title || 'The cave', cx0, hy, 21 * u);
+      if (info.sub) HU.text(g, info.sub, cx0 + tw + 14 * u, hy + 2 * u, 14 * u, { a: 0.75 });
+      if (info.hint) HU.text(g, info.hint, cx0 + cw, hy + 2 * u, 14 * u, { a: 0.65, align: 'right', color: info.danger ? HU.C.rose : HU.C.ink });
+      g.strokeStyle = `rgba(${info.danger ? HU.C.rose : HU.C.ink}, 0.22)`; g.lineWidth = 1; g.beginPath(); g.moveTo(cx0, cy0 + 27 * u); g.lineTo(cx0 + cw, cy0 + 27 * u); g.stroke();
+      g.textBaseline = 'middle';
 
       // the map: zoomed to what has been seen (and where the bats are), never closer than 9px a tile
-      const area = { x: cx0 + 12 * u, y: cy0 + 32 * u, w: cw - 24 * u, h: ch - 32 * u - 26 * u };
+      const area = { x: cx0, y: cy0 + 34 * u, w: cw, h: ch - 34 * u - 24 * u };
       const t = terrain(info), { w, h } = info;
       let bx0 = t.x1 >= 0 ? t.x0 : w / 2, by0 = t.x1 >= 0 ? t.y0 : h / 2, bx1 = t.x1 >= 0 ? t.x1 + 1 : w / 2, by1 = t.x1 >= 0 ? t.y1 + 1 : h / 2;
       for (const b of info.bats) { bx0 = Math.min(bx0, b.x - 1); bx1 = Math.max(bx1, b.x + 1); by0 = Math.min(by0, b.y - 1); by1 = Math.max(by1, b.y + 1); }
@@ -2139,7 +1904,6 @@
       const X = (x) => area.x + (x - rx) * s, Y = (y) => area.y + (y - ry) * s;
       g.save();
       rr(g, area.x, area.y, area.w, area.h, 10 * u); g.clip();
-      g.fillStyle = 'rgba(4, 5, 16, 0.35)'; g.fillRect(area.x, area.y, area.w, area.h);
       // graph-paper rooms over the whole cave, so the unexplored part reads as unknown
       g.strokeStyle = `rgba(${wall}, 0.07)`; g.lineWidth = 1;
       g.beginPath();
@@ -2160,12 +1924,10 @@
       const order = info.bats.slice().sort((a, b) => (a.me ? 1 : 0) - (b.me ? 1 : 0));
       for (const b of order) icon(g, { k: b.me ? 'me' : 'mate', rgb: b.rgb, ko: b.ko }, X(b.x), Y(b.y), ms * (b.me ? 1.3 : 1), now);
       g.restore();
-      g.strokeStyle = `rgba(${wall}, 0.25)`; g.lineWidth = 1;
-      rr(g, area.x, area.y, area.w, area.h, 10 * u); g.stroke();
 
       // the legend along the bottom (clear of the MAP button in the corner)
-      const ly = cy0 + ch - 13 * u, lmax = W - 64;
-      g.font = `600 ${Math.round(10 * u)}px ${FONT}`; g.textAlign = 'left';
+      const ly = cy0 + ch - 7 * u, lmax = W - cx0;
+      g.font = `500 ${Math.round(13 * u)}px ${window.EchoHud.TEXT}`; g.textAlign = 'left';
       const legend = info.legend || [];
       const iw = 7 * u, gap = 12 * u;
       const widths = legend.map((o) => iw * 2 + 5 * u + g.measureText(o.label || LABELS[o.k]).width);
@@ -2173,7 +1935,7 @@
       let lx = Math.max(cx0 + 14 * u, Math.min((W - total) / 2, lmax - total));
       legend.forEach((o, i) => {
         icon(g, o, lx + iw, ly, o.k === 'moth' ? iw * 0.75 : iw * 0.8, o.k === 'me' ? 0.1 : now);
-        g.fillStyle = 'rgba(226, 222, 255, 0.85)';
+        g.fillStyle = 'rgba(240, 234, 224, 0.85)';
         g.fillText(o.label || LABELS[o.k], lx + iw * 2 + 5 * u, ly + 1);
         lx += widths[i] + gap;
       });
@@ -2183,7 +1945,7 @@
     function mini(g, mw, mh, info, now) {
       const t = terrain(info), { w, h } = info, f = info.fog;
       g.clearRect(0, 0, mw, mh);
-      g.fillStyle = 'rgba(6, 7, 22, 0.82)'; g.fillRect(0, 0, mw, mh);
+      g.fillStyle = 'rgba(6, 10, 16, 0.55)'; g.fillRect(0, 0, mw, mh);
       const me = info.bats.find((b) => b.me) || info.bats[0];
       const s = Math.max(2.5, Math.min(4, mh / 18));
       const cx = me ? me.x : w / 2, cy = me ? me.y : h / 2;
@@ -2204,11 +1966,6 @@
         if (!inView(b.x, b.y)) continue;
         icon(g, { k: b.me ? 'me' : 'mate', rgb: b.rgb, ko: b.ko }, X(b.x), Y(b.y), ms * (b.me ? 1.35 : 1.1), now);
       }
-      // a little label so it reads as a button
-      g.font = `700 ${Math.round(Math.max(8, mh * 0.15))}px ${FONT}`; g.textBaseline = 'top'; g.textAlign = 'left';
-      const lw = g.measureText('MAP').width, lh = Math.max(8, mh * 0.15);
-      rr(g, 2, 2, lw + 7, lh + 4, 4); g.fillStyle = 'rgba(6, 7, 22, 0.75)'; g.fill();
-      g.fillStyle = `rgba(${info.wall}, 0.9)`; g.fillText('MAP', 5.5, 4);
     }
     return { make, has, mark, diff, merge, draw, mini };
   })();
@@ -2221,27 +1978,27 @@
   mapButton.id = 'map-button'; mapButton.type = 'button'; mapButton.hidden = true;
   mapButton.setAttribute('aria-label', 'Map'); mapButton.setAttribute('aria-pressed', 'false');
   Object.assign(mapButton.style, {
-    position: 'fixed', zIndex: 22, padding: 0, overflow: 'hidden', borderRadius: '12px', cursor: 'pointer',
-    border: '2px solid rgba(74, 222, 255, 0.7)', background: 'rgba(6, 7, 22, 0.8)',
-    boxShadow: '0 0 12px rgba(74, 222, 255, 0.35), inset 0 0 10px rgba(74, 222, 255, 0.15)', touchAction: 'manipulation',
+    position: 'fixed', zIndex: 22, padding: 0, overflow: 'hidden', cursor: 'pointer',
+    border: '1px solid rgba(240, 234, 224, 0.22)', background: 'none', borderRadius: '2px 14px 2px 14px', touchAction: 'manipulation',
   });
   const miniCanvas = document.createElement('canvas');
   Object.assign(miniCanvas.style, { display: 'block', width: '100%', height: '100%' });
   mapButton.append(miniCanvas);
-  // where it goes: right under DASH's touch zone, as wide as fits left of the corner
+  // where it goes: under the pause button, out of both thumbs' way
   function miniRect() {
-    const dy = H - Math.max(124, H * 0.3), top = dy + 42 + 8 + 8;   // DASH's middle, radius, touch margin, a gap
-    const h = Math.round(Math.max(40, Math.min(90, H - 8 - top))), w = Math.round(Math.min(150, Math.max(90, h * 1.7)));
-    return { x: W - 8 - w, y: H - 8 - h, w, h };
+    const e = Hud.edges(), u = Hud.unit(H), h = Math.round(Math.min(120, H * 0.19)), w = Math.round(h * 1.55);
+    return { x: W - e.r - w, y: Math.round(e.t + 40), w, h: Math.max(48, h) };
   }
   function drawMini(now) {
     const r = miniRect(), st = mapButton.style;
     if (st.width !== r.w + 'px' || st.height !== r.h + 'px' || st.left !== r.x + 'px' || st.top !== r.y + 'px') Object.assign(st, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
-    const iw = r.w - 4, ih = r.h - 4, cw = Math.round(iw * DPR), ch = Math.round(ih * DPR);
+    const iw = r.w - 2, ih = r.h - 2, cw = Math.round(iw * DPR), ch = Math.round(ih * DPR);
     if (miniCanvas.width !== cw || miniCanvas.height !== ch) { miniCanvas.width = cw; miniCanvas.height = ch; }
     const info = mapInfo();
     if (!info) return;
-    mapButton.style.borderColor = `rgba(${info.danger && Math.floor(now / 160) % 2 === 0 ? '255, 84, 104' : info.wall}, 0.75)`;
+    info.wall = Hud.mute(info.wall, 0.4);
+    mapButton.style.borderColor = `rgba(${info.danger && Math.floor(now / 160) % 2 === 0 ? Hud.C.rose : Hud.C.ink}, ${info.danger ? 0.8 : 0.22})`;
+    mapButton.style.opacity = Prefs.quiet ? 0.0 : 0.86; mapButton.style.pointerEvents = Prefs.quiet ? 'none' : '';
     const g = miniCanvas.getContext('2d');
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
     window.EchoMap.mini(g, iw, ih, info, now / 1000);
@@ -2291,7 +2048,7 @@
     const g = mapCanvas.getContext('2d');
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
     const info = mapInfo();
-    if (info) window.EchoMap.draw(g, W, H, info, now / 1000);
+    if (info) { info.wall = Hud.mute(info.wall, 0.4); window.EchoMap.draw(g, W, H, info, now / 1000); }
   }
 
   // ---- Screens -----------------------------------------------------------
