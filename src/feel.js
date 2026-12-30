@@ -104,7 +104,7 @@
     // two bats meet head on: a flat split of light and pressed air to both sides
     clash(g, e, q, S) {
       const k = e.t / e.life, f = 1 - k, o = out(k), a = e.ang ?? 0;
-      if (e.t < 0.09) soft(g, q.x, q.y, S * 1.1, PALE, 0.7 * (1 - e.t / 0.09));
+      if (e.t < 0.09) soft(g, q.x, q.y, S * 0.8, PALE, 0.42 * (1 - e.t / 0.09));
       for (const d of [0, Math.PI]) { crescent(g, q.x, q.y, S * (0.3 + 1.2 * o), a + d, 0.85, S * 0.15 * f, d ? e.rgb2 : e.rgb, 0.75 * f); crescent(g, q.x, q.y, S * (0.2 + 0.75 * o), a + d, 0.65, S * 0.08 * f, PALE, 0.55 * f); }
       for (let j = 0; j < 10; j++) { const h = hash(e.seed + j), b = a + Math.PI / 2 + (j % 2 ? Math.PI : 0) + (h - 0.5) * 0.8, d = S * (0.15 + 0.9 * o * (0.6 + h)); shardShape(g, q.x + Math.cos(b) * d, q.y + Math.sin(b) * d, b, S * 0.42 * f, S * 0.05 * f, 0, PALE, 0.85 * f); }
     },
@@ -180,7 +180,7 @@
       for (let k = 0; k <= RAYS; k++) {
         const a = k / RAYS * TAU, open = r < cast[k] ? 1 : 2, rr = r + amp * (Math.sin(a * 7 + R * 3.1 + j) + 0.6 * Math.sin(a * 12 - R * 4.3)), p = P(ring.x + Math.cos(a) * rr, ring.y + Math.sin(a) * rr);
         if (p.off) { if (pen) g.stroke(); pen = 0; continue; }
-        if (open !== pen) { if (pen) { g.lineTo(p.x, p.y); g.stroke(); } g.strokeStyle = `rgba(${j ? rgb : o.lead || rgb}, ${open === 1 ? al : al * 0.16})`; g.lineWidth = Math.max(1, q0.s * (o.big ? 0.12 : 0.06) * (j < 0 ? 5.5 : j ? 0.55 : 0.8) * (0.5 + 0.5 * f)); g.beginPath(); g.moveTo(p.x, p.y); pen = open; } else g.lineTo(p.x, p.y);
+        if (open !== pen) { if (pen) { g.lineTo(p.x, p.y); g.stroke(); } g.strokeStyle = `rgba(${j ? rgb : o.lead || rgb}, ${open === 1 ? al : al * (o.through ?? 0.16)})`; g.lineWidth = Math.max(1, q0.s * (o.big ? 0.12 : 0.06) * (j < 0 ? 5.5 : j ? 0.55 : 0.8) * (0.5 + 0.5 * f)); g.beginPath(); g.moveTo(p.x, p.y); pen = open; } else g.lineTo(p.x, p.y);
       }
       if (pen) g.stroke();
     }

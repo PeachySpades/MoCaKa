@@ -1203,7 +1203,7 @@
 
     // Sound rings
     const Pj = (x, y) => ({ x: toX(x), y: toY(y), s: PX });
-    for (const ring of rings) window.EchoFeel.wave(ctx, Pj, ring, (x, y) => solid(Math.floor(x), Math.floor(y)), { max: RING_MAX, rgb: '143, 227, 210', lead: '244, 238, 226' });
+    for (const ring of rings) window.EchoFeel.wave(ctx, Pj, ring, (x, y) => solid(Math.floor(x), Math.floor(y)), { through: 0.38, max: RING_MAX, rgb: '143, 227, 210', lead: '244, 238, 226' });
     window.EchoFeel.trail('m', moka.x, moka.y, moka.vx, moka.vy, '196, 204, 236', moka.dashT > 0 ? 1 : Math.max(0, (Math.hypot(moka.vx, moka.vy) - 3.4) / 5), clock * 16);
     window.EchoFeel.drawTrails(ctx, Pj);
 

@@ -2579,7 +2579,7 @@
     for (const m of L.monsters) if (!m.dead && visX(m.x, m.y)) drawMonster(m);
 
     const Pj = (x, y) => ({ x: X(x), y: Y(y), s: PX }), rock = (x, y) => { const g = L.vgrid || L.grid, gx = Math.floor(x), gy = Math.floor(y); return gx < 0 || gy < 0 || gx >= L.w || gy >= L.h || !!g[gy * L.w + gx]; };
-    for (const ring of rings) window.EchoFeel.wave(ctx, Pj, ring, rock, { max: ring.max || RING_MAX, rgb: BATS[ring.owner]?.rgb, lead: '244, 238, 226' });
+    for (const ring of rings) window.EchoFeel.wave(ctx, Pj, ring, rock, { through: 0.38, max: ring.max || RING_MAX, rgb: BATS[ring.owner]?.rgb, lead: '244, 238, 226' });
     for (const b of bats) if (!b.ko) window.EchoFeel.trail('c' + b.i, b.x, b.y, b.vx, b.vy, b.rgb, b.dashT > 0 ? 1 : Math.max(0, (Math.hypot(b.vx, b.vy) - 3.6) / 5), clock * 16);
     window.EchoFeel.drawTrails(ctx, Pj);
     for (const p of particles) {

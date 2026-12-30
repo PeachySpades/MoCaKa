@@ -526,7 +526,7 @@
       const mine = (ev.b || []).some((i) => bats[i] && isMine(bats[i])), rgb = bats[ev.b?.[0]]?.rgb;
       F?.contact(ev.n, { ang: ev.a, mine }); if (!F) return;
       if (ev.n === 'stun') { F.spawn('stun', ev.x, ev.y, { rgb }); F.spawn('hit', ev.x, ev.y, { ang: ev.a, rgb, s: 0.8 }); }
-      else if (ev.n === 'clash') { F.spawn('clash', ev.x, ev.y, { ang: ev.a, rgb, rgb2: bats[ev.b[1]]?.rgb }); for (const i of ev.b) F.note(i, 'clash', 1.1, 0.4); }
+      else if (ev.n === 'clash') { F.spawn('clash', ev.x, ev.y, { ang: ev.a, rgb, rgb2: bats[ev.b[1]]?.rgb }); for (const i of ev.b) F.note(i, 'clash', 1.1, 0.22); }
       else if (ev.n === 'block') F.spawn('shock', ev.x, ev.y, { rgb: POWERS.shield.rgb });
       else if (ev.n === 'bite') wake3(ev.x, ev.y, ev.a, rgb);
       return;

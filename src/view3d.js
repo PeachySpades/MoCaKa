@@ -900,7 +900,7 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     glow.rotation.x = -Math.PI / 2;
     into.add(glow);
     // a dark shadow on the floor while it jumps
-    const shadow = new T.Mesh(new T.CircleGeometry(0.34, 24).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false }));
+    const shadow = new T.Mesh(new T.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x05060c, map: softDot(), transparent: true, opacity: 0, depthWrite: false }));
     shadow.visible = false; into.add(shadow);
     const shield = new T.Mesh(new T.SphereGeometry(0.62, 32, 20), shieldMaterial());
     shield.renderOrder = 3;
@@ -1314,6 +1314,7 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     const want = (b.face || 1) * 0.72 + Math.max(-0.55, Math.min(0.55, (b.vx || 0) * 0.10));
     r.yaw += (want - r.yaw) * Math.min(1, dt * 9);
     r.g.rotation.order = 'YXZ'; const up = -(b.vy || 0);
+    if (r.body.U) { r.body.U.uEnv.value.set(0.20, 0.20, 0.24); r.body.U.uRim.value.set(0.62, 0.80, 0.98); r.g.scale.multiplyScalar(1.22); }   // (dark caves: carry a little light of its own)
     const acted = window.EchoFeel?.act(r, { max: 6, up, vx: b.vx || 0, vy: 0, ...s }, dt);
     if (acted) r.g.rotation.set(Math.max(-0.45, Math.min(0.45, -up * 0.07)), r.yaw, 0);
     else {

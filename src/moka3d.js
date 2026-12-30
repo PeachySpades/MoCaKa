@@ -13,13 +13,13 @@
   const T = window.THREE;
   if (!T || !window.THREE_GLTFLoader) return;
   let src = null, loading = null; const waiting = [];
-  const FILE = 'assets/moka/moka2.glb', LITE = 'assets/moka/moka2_lod1.glb', SIZE = 1.24;
+  const FILE = 'assets/moka/moka2.glb', LITE = 'assets/moka/moka2_lod1.glb', EXTRAS = 'assets/moka/moka2_extras.glb', SIZE = 1.24; let extras = null;
 
   function load() {
     if (loading) return loading;
     T.ColorManagement.enabled = false;
     const get = (f) => new Promise((ok, no) => new window.THREE_GLTFLoader().load(f, ok, undefined, no));
-    loading = get(FILE).then((g) => { src = { full: g, lite: g, clips: Object.fromEntries(g.animations.map((c) => [c.name, c])) }; prepare(g);
+    loading = Promise.all([get(FILE), get(EXTRAS).catch(() => null)]).then(([g, x]) => { extras = x && x.scene; src = { full: g, lite: g, clips: Object.fromEntries(g.animations.map((c) => [c.name, c])) }; prepare(g);
       waiting.splice(0).forEach((f) => f());
     }).catch((e) => console.warn('moka', e));
     return loading;
@@ -50,7 +50,7 @@
     uniform sampler2D uNrm;
     #endif
     vec3 disp(vec3 c){ return pow(max(c, 0.0), vec3(0.4545)); }`;
-  const KIND = { fur: 0, membrane: 1, eye: 2, gloss: 3, mark: 4, mouth: 5, teeth: 6, nose: 7 };
+  const KIND = { fur: 0, membrane: 1, eye: 2, gloss: 3, mark: 4, mouth: 5, teeth: 6, nose: 7, acc: 8, acc_metal: 9, acc_glow: 2, acc_glass: 10, acc_blush: 11 };
   function material(name, U, nrm) {
     const k = KIND[name] ?? 0; if (nrm) { U = { ...U, uNrm: { value: nrm } }; }
     const m = new T.ShaderMaterial({
@@ -120,8 +120,16 @@
             c += uRim * pow(f, 2.6) * (0.30 + 0.70 * smoothstep(-0.3, 0.6, N.y)) * 0.85;
             c += uSheen * vec3(0.55, 0.85, 1.0) * pow(max(dot(reflect(-V, N), normalize(vec3(-0.4, 0.8, 0.55))), 0.0), 8.0);
           #endif
-          c = mix(c, uFlashC, uFlash);
-          gl_FragColor = vec4(c, uAlpha);
+          #if KIND == 9
+            c += c * 1.6 * pow(max(dot(reflect(-V, N), normalize(vec3(-0.4, 0.8, 0.55))), 0.0), 6.0);
+          #endif
+          c = mix(c, uFlashC, uFlash); float al = uAlpha;
+          #if KIND == 10
+            al *= 0.62 + 0.38 * pow(f, 2.0); c += vec3(0.5, 0.6, 0.65) * pow(max(dot(reflect(-V, N), normalize(vec3(-0.4, 0.8, 0.55))), 0.0), 10.0);
+          #elif KIND == 11
+            al *= 0.45;
+          #endif
+          gl_FragColor = vec4(c, al);
         }`,
     });
     m.name = name; return m;
@@ -149,6 +157,10 @@
       q.material = Array.isArray(q.material) ? q.material.map(one) : one(q.material);
       const D = q.morphTargetDictionary; if (D) shape(q, D, look);
     });
+    // a hat or something for the face, made in Blender round this head and carried by its joint
+    if (extras && bones.head) { g.updateMatrixWorld(true); for (const id of [look?.hat, look?.face]) { const m = id && id !== 'none' && extras.getObjectByName(id); if (!m) continue;
+      const c = m.clone(); model.add(c); c.updateMatrixWorld(true); c.traverse((q) => { if (!q.isMesh) return; q.frustumCulled = false; const one = (o_) => { const n = material(o_.name.replace(/\..*$/, ''), U); mats.push(n); return n; }; q.material = Array.isArray(q.material) ? q.material.map(one) : one(q.material); });
+      bones.head.attach(c); } }
     // proportions that the shape keys don't cover
     const B = (n) => bones[n] || bones[n.replace(/([LR])$/, '_$1')];
     const ear = { pointy: 1, round: 0.86, long: 1.30, tufted: 1.06, floppy: 1.05, tiny: 0.52, wide: 1.12 }[look?.ears] ?? 1, wing = { stubby: 0.72, dragon: 1.06 }[look?.wings] ?? 1;
