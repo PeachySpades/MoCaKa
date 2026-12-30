@@ -362,15 +362,15 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
           vec2 p = vP * 0.6; float t = time * 0.22;
           vec2 q = vec2(fbm(p + vec2(t, 0.0)), fbm(p + vec2(3.1, t * 1.3)));
           float f = fbm(p * 1.4 + q * 2.2 + vec2(-t * 0.7, t * 0.5));
-          vec3 c = mix(vec3(0.32, 0.03, 0.0), vec3(1.0, 0.3, 0.02), smoothstep(0.32, 0.58, f));
-          c = mix(c, vec3(1.0, 0.86, 0.4), smoothstep(0.6, 0.78, f));
+          vec3 c = mix(vec3(0.13, 0.045, 0.05), vec3(0.80, 0.25, 0.08), smoothstep(0.40, 0.60, f));
+          c = mix(c, vec3(1.0, 0.76, 0.42), smoothstep(0.58, 0.74, f));
           float crust = smoothstep(0.03, 0.0, abs(f - 0.47)) * 0.6;
           c = mix(c, vec3(0.12, 0.02, 0.0), crust);
           c *= 0.85 + 0.2 * sin(time * 2.0 + f * 9.0);
           // the lava glows hot where it laps against the rock islands (rock: 1 per rock tile, smoothed)
           float r = texture2D(rock, vP / size).r;
           float rim = smoothstep(0.04, 0.42, r + (f - 0.5) * 0.12);
-          c = mix(c, vec3(1.0, 0.78, 0.32), rim * (0.55 + 0.15 * sin(time * 3.0 + vP.x * 1.7 + vP.y * 1.3)));
+          c = mix(c, vec3(0.98, 0.60, 0.28), rim * (0.50 + 0.15 * sin(time * 3.0 + vP.x * 1.7 + vP.y * 1.3)));
           gl_FragColor = vec4(c, amt);
         }`,
     });
@@ -558,10 +558,10 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
   const P3 = window.EchoPaint || null;
   let painted = null, frame = null, lightData = null, lightRaw = null, lightTex = null;
   const LEAFY = /^(bush|tree|fern|grass|vines)/, PROPS = /^(pillar|toadstool|lantern|crystals)/, ICY = /^ice_/;
-  const BLOCKS = { stone: ['block_a', 'block_b', 'block_c'], sky: ['block_a', 'block_b', 'block_c'], lava: ['basalt_a', 'basalt_b', 'block_b'], grotto: ['ice_a', 'ice_b'], moss: ['bush_a', 'bush', 'bush_gold'] };
+  const BLOCKS = { stone: ['block_a', 'block_b', 'block_c'], sky: ['block_a', 'block_b', 'block_c'], lava: ['basalt_a', 'basalt_b'], grotto: ['ice_a', 'ice_b'], moss: ['bush_a'] };
   const palOf = (style) => (style === 'crystal' || style === 'ice' ? 'grotto' : BLOCKS[style] ? style : 'stone');
   const kitMats = {};
-  const matFor = (name) => { const k = LEAFY.test(name) ? 'leaf' : ICY.test(name) ? 'ice' : PROPS.test(name) ? 'prop' : 'rock'; return (kitMats[k] = kitMats[k] || P3.kitMaterial(k)); };
+  const matFor = (name) => { const k = LEAFY.test(name) ? 'leaf' : ICY.test(name) ? 'ice' : PROPS.test(name) ? 'prop' : /^basalt/.test(name) ? 'dark' : 'rock'; return (kitMats[k] = kitMats[k] || P3.kitMaterial(k)); };
   const have = (list) => { const l = list.filter((n) => P3.kit[n]); return l.length ? l : ['block_a']; };
   function paintedArena(arena) {
     const n = arena.w * arena.h;
@@ -596,12 +596,17 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     // the border: low at the front so it never covers the play, a taller broken wall at the back
     for (let x = 0; x < w; x++) for (let z = 0; z < h; z++) {
       const back = z === 0, front = z === h - 1, side = x === 0 || x === w - 1; if (!back && !front && !side) continue;
-      const tall = back && !open, nm = tall ? pick(have(['cliff_a', 'cliff_b'])) : ice && rnd() < 0.28 ? pick(have(['ice_a', 'ice_b'])) : pick(B);
+      const tall = back && !open, nm = ice && rnd() < 0.28 ? pick(have(['ice_a', 'ice_b'])) : pick(B);
       const lift = 0.5 + 0.5 * Math.sin(x * 0.55 + 1.3) * Math.cos(x * 0.21);
-      put(nm, x + 0.5, 0, z + 0.5, turn(), tall ? 1.05 : 1.02, tall ? 0.75 + 0.75 * lift : front ? 0.86 + 0.12 * rnd() : 0.95 + 0.3 * rnd(), tall ? 1.05 : 1.02, 0);
+      if (tall) {
+        // broad strata, a shelf low and a block set back above it, so the wall steps like carved rock
+        put(pick(B), x + 0.5, 0, 0.42, turn(), 1.2, 0.95 + 0.25 * rnd(), 1.12, 0);
+        const alcove = Math.min(Math.abs(x + 0.5 - w * 0.5) / 4.2, Math.abs(x + 0.5 - w * 0.17) / 2.8, Math.abs(x + 0.5 - w * 0.83) / 2.8) < 1;   // left low for the lit places behind
+        if (x % 2 === 0 && !alcove) { const s = 1.7 + 0.8 * rnd(); put(ice && rnd() < 0.4 ? pick(have(['ice_a', 'ice_b'])) : pick(B), x + 0.6, 0, 0.35 - s * 0.5, turn() + (rnd() - 0.5) * 0.35, s, 1.2 + 1.3 * lift + 0.4 * rnd(), s * 0.9, 0, 0, (rnd() - 0.5) * 0.10); }
+      } else put(nm, x + 0.5, 0, z + 0.5, turn(), 1.06, front ? 0.86 + 0.12 * rnd() : 0.95 + 0.3 * rnd(), 1.06, 0);
       if (moss && rnd() < 0.5) put(pick(['fern', 'grass', 'bush']), x + 0.5, back ? 1.05 : 0.86, z + 0.5, any(), 0.45 + 0.35 * rnd(), undefined, undefined, 0);
       if (style === 'stone' && rnd() < 0.18) put(pick(['fern', 'grass']), x + 0.5, back ? 1.0 : 0.88, z + 0.5, any(), 0.5 + 0.3 * rnd(), undefined, undefined, 0);
-      if (ice && back && rnd() < 0.30) put('icicle', x + 0.2 + 0.6 * rnd(), 0.6, z + 1.02, any(), 0.7, 0.5 + 0.7 * rnd(), 0.7, 0);
+      if (ice && back && rnd() < 0.30) put('icicle', x + 0.2 + 0.6 * rnd(), 0.75, z + 0.98, any(), 0.7, 0.5 + 0.7 * rnd(), 0.7, 0);
       if ((moss || (style === 'stone' && rnd() < 0.35)) && back && rnd() < 0.42) put('vines', x + 0.5, 1.55 + 0.3 * rnd(), z + 1.06, 0, 0.7, 0.55 + 0.3 * rnd(), 0.7, 0);
     }
     // small things on the floor, on any tile alike (so they say nothing about the walls)
@@ -613,8 +618,8 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     }
     if (open) {
       // Open Sky: drifting islands far below, some with a tree
-      for (let k = 0; k < 26; k++) {
-        const x = -12 + rnd() * (w + 24), z = -12 + rnd() * (h + 22), y = -3.5 - rnd() * 8, s = 1.6 + rnd() * 2.6;
+      for (let k = 0; k < 20; k++) {
+        const x = -14 + rnd() * (w + 28), z = -16 + rnd() * (h + 24), y = -9 - rnd() * 5, s = 1.2 + rnd() * 1.6;
         put(pick(B), x, y - s * 0.9, z, any(), s * 1.4, s, s * 1.2); put('spire_a', x, y - s * 0.4, z, any(), s * 1.3, s * 0.9, s * 1.3, 1, Math.PI);
         if (k % 3 === 0) put('tree', x, y, z, any(), 0.32 * s); else put(pick(['bush', 'grass', 'bush_gold']), x, y + 0.1, z, any(), 0.45 * s);
       }
@@ -623,18 +628,19 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
       // the back of the cave: three broken terraces stepping up into the haze
       for (let row = 0; row < 4; row++) for (let x = -9 + row * 0.7; x < w + 9; x += 1.5 + 0.5 * row + rnd() * 0.8) {
         const f = x / w, valley = Math.min(1, Math.abs(f - 0.5) * 5, Math.abs(f - 0.17) * 7 + 0.15, Math.abs(f - 0.83) * 7 + 0.15), s = 1.7 + 0.55 * row;
-        put(pick(have(['cliff_a', 'cliff_b', 'block_a', 'block_c'])), x, -0.1, -1.5 - row * 1.9 - rnd() * 0.7, any(), s, (1.0 + 0.95 * row + 0.8 * rnd()) * (0.45 + 0.55 * valley) * (row ? 1 : 0.8), s);
+        put(pick(have(['block_a', 'block_b', 'block_c', 'cliff_b'])), x, -0.1, -2.6 - row * 1.9 - rnd() * 0.7, any(), s, (1.0 + 0.95 * row + 0.8 * rnd()) * (0.45 + 0.55 * valley) * (row ? 1 : 0.8), s);
       }
       for (let k = 0; k < 26; k++) { const x = -8 + rnd() * (w + 16), z = -2 - rnd() * 6; put(pick(have(['spire_a', 'spire_b'])), x, 0, z, any(), 1.2 + rnd() * 1.6, 1.4 + rnd() * 2.0, 1.2 + rnd() * 1.6); }
       // three places for the eye to rest: the middle of the back wall and its two corners
-      put('pillar', X(0.5) - 2.3, 0, -1.7, 0.2, 1.05); put(ice || lava ? 'pillar_broken' : 'pillar', X(0.5) + 2.3, 0, -1.9, 1.1, 1.05); put('pillar_broken', X(0.5) + 4.3, 0, -1.2, 2, 0.9); put('pillar_broken', X(0.5) - 4.4, 0, -1.3, 0.6, 0.8);
-      const glow = [[X(0.5) - 0.9, 1.5, -1.0, 1], [X(0.5) + 0.9, 1.5, -1.0, 1], [X(0.17), 1.5, -1.0, 0.8], [X(0.83), 1.5, -1.0, 0.8]];
-      for (const c of glow) put('lantern', c[0], 0, c[2], any(), 0.95);
+      for (const [f, r] of [[0.5, 4.6], [0.17, 3.2], [0.83, 3.2]]) for (let x = -r; x <= r; x += 1.15) put(pick(B), X(f) + x, 0, -0.9, turn(), 1.5, 0.92 + 0.1 * rnd(), 1.5, 0);
+      put('pillar', X(0.5) - 2.3, 0.9, -0.9, 0.2, 1.05); put(ice || lava ? 'pillar_broken' : 'pillar', X(0.5) + 2.3, 0.9, -0.9, 1.1, 1.05); put('pillar_broken', X(0.5) + 3.9, 0.9, -0.7, 2, 0.8); put('pillar_broken', X(0.5) - 3.9, 0.9, -0.7, 0.6, 0.7);
+      const glow = [[X(0.5) - 1.0, 2.2, -0.6, 1], [X(0.5) + 1.0, 2.2, -0.6, 1], [X(0.17), 2.2, -0.6, 0.8], [X(0.83), 2.2, -0.6, 0.8]];
+      for (const c of glow) put('lantern', c[0], 0.95, c[2], any(), 0.85);
       for (const f of [0.17, 0.83]) {
-        if (moss) { put('tree', X(f) + 1.8, 0, -2.4, any(), 0.8); put('toadstool', X(f) - 1.4, 0, -0.9, any(), 0.75); put('toadstools', X(f) + 0.8, 0, -0.5, any(), 0.9); }
-        else if (ice) { for (let k = 0; k < 7; k++) put(pick(have(['ice_a', 'ice_b'])), X(f) + (rnd() - 0.5) * 5, -0.1, -1.4 - rnd() * 2.4, any(), 1.1 + rnd() * 1.1, 1.4 + rnd() * 2.2, 1.1 + rnd() * 1.1, 1, (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.3); }
-        else if (lava) for (let k = 0; k < 5; k++) put('spire_a', X(f) + (rnd() - 0.5) * 5, -0.1, -1.4 - rnd() * 2, any(), 1.2 + rnd(), 1.4 + rnd() * 1.6, 1.2 + rnd(), 1, 0, (rnd() - 0.5) * 0.4);
-        else { put('tree', X(f) + 2.0, 0, -2.6, any(), 0.62); put('crystals', X(f) - 1.8, 0, -1.2, any(), 1.1); put('toadstools', X(f) + 0.8, 0, -0.5, any(), 0.8); }
+        if (moss) { put('tree', X(f) + 1.8, 0.9, -1.6, any(), 0.8); put('toadstool', X(f) - 1.4, 0.9, -0.8, any(), 0.75); put('toadstools', X(f) + 0.8, 0.95, -0.4, any(), 0.9); }
+        else if (ice) { for (let k = 0; k < 7; k++) put(pick(have(['ice_a', 'ice_b'])), X(f) + (rnd() - 0.5) * 5, 0.6, -1.2 - rnd() * 1.6, any(), 0.8 + rnd() * 1.1, 1.4 + rnd() * 2.2, 1.1 + rnd() * 1.1, 1, (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.3); }
+        else if (lava) for (let k = 0; k < 5; k++) put('spire_a', X(f) + (rnd() - 0.5) * 5, 0.6, -1.3 - rnd() * 1.5, any(), 1.2 + rnd(), 1.4 + rnd() * 1.6, 1.2 + rnd(), 1, 0, (rnd() - 0.5) * 0.4);
+        else { put('tree', X(f) + 1.8, 0.9, -1.8, any(), 0.62); put('crystals', X(f) - 1.6, 0.9, -0.8, any(), 1.1); put('toadstools', X(f) + 0.8, 0.95, -0.4, any(), 0.8); }
       }
       if (moss) for (let k = 0; k < 9; k++) put('tree', -6 + (w + 12) * (k + rnd() * 0.6) / 9, 0, -4.4 - rnd() * 2.4, any(), 0.7 + rnd() * 0.45);
       // sides, and a dark low fringe in front that frames the picture
@@ -686,10 +692,10 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
       if (!show) continue;
       const hsh = floorHash(k * 3), hs2 = floorHash(k * 5 + 1), name = wood[Math.floor(hsh * wood.length) % wood.length], m = A.dyn[name], leaf = set === 'moss';
       // (a bush that just grew back swells up into place; plain rock rises as it is heard)
-      const grow = leaf ? 1 - 0.55 * tileGlow[k] : 1, top = leaf ? 1 : set === 'stone' || set === 'sky' ? 0.6 + 0.4 * Math.min(1, a * 1.6) : 1, sx = (leaf ? 0.62 + 0.1 * hs2 : ICY.test(name) ? 1.14 : 1.0) * grow;
+      const grow = leaf ? 1 - 0.55 * tileGlow[k] : 1, top = leaf ? 1 : set === 'stone' || set === 'sky' ? 0.6 + 0.4 * Math.min(1, a * 1.6) : 1, sx = (name === 'bush_a' ? 1.1 : leaf ? 0.8 : ICY.test(name) ? 1.08 : set === 'lava' ? 1.15 : 1.04) * grow;
       wallTop[k] = top * WALL_H;
       const j = cnt[name]++;
-      m.setMatrixAt(j, tmpM.compose(pP.set(tx + 0.5, leaf ? 0.12 : 0, ty + 0.5), pQ.setFromEuler(pE.set(0, Math.floor(hs2 * 4) * Math.PI / 2 + (leaf ? hsh * 1.5 : 0), 0)), pS.set(sx, top * grow * (leaf ? 0.92 : 1), sx)));
+      m.setMatrixAt(j, tmpM.compose(pP.set(tx + 0.5, leaf ? 0.12 : 0, ty + 0.5), pQ.setFromEuler(pE.set(0, Math.floor(hs2 * 4) * Math.PI / 2 + (leaf ? hsh * 6 : 0), 0)), pS.set(sx, top * grow * (leaf ? 0.92 : 1), sx)));
       m.setColorAt(j, tmpC.setRGB(Math.min(1, a * 1.25), hs2, 0));
     }
     for (const n in A.dyn) { const m = A.dyn[n]; m.count = cnt[n]; m.visible = cnt[n] > 0; if (m.visible) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
@@ -994,6 +1000,7 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     scene.background.setRGB(bg[0], bg[1], bg[2]);
     scene.fog.color.setRGB(bg[0], bg[1], bg[2]);
     buildSky(open);
+    if (paint && moon) moon.visible = false;   // (painted clouds instead)
     decor.visible = !open && !paint;
     driftMotes(clock, !open);
     if (painted) painted.g.visible = paint;

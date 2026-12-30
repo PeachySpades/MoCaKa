@@ -14,10 +14,10 @@
   // ---- Palettes: floor in shadow, middle and light tone, a patch colour, then light and air ----
   // key: the warm light from above; shade: the cool side; fog: far air; under: glow from the ground
   const PAL = {
-    grotto: { lo: [0.13, 0.20, 0.31], mid: [0.29, 0.43, 0.54], hi: [0.60, 0.73, 0.77], acc: [0.80, 0.83, 0.82], rock: [0.86, 0.92, 1.06], key: [1.16, 1.0, 0.84], shade: [0.42, 0.52, 0.80], fog: [0.15, 0.22, 0.33], glow: [1.0, 0.76, 0.52], amb: 0.50 },
-    lava: { lo: [0.12, 0.08, 0.09], mid: [0.27, 0.17, 0.15], hi: [0.47, 0.31, 0.23], acc: [0.40, 0.17, 0.11], rock: [0.86, 0.70, 0.66], key: [1.20, 0.90, 0.66], shade: [0.42, 0.34, 0.46], fog: [0.17, 0.10, 0.11], glow: [1.0, 0.50, 0.22], amb: 0.52 },
-    moss: { lo: [0.09, 0.16, 0.13], mid: [0.22, 0.33, 0.19], hi: [0.47, 0.52, 0.27], acc: [0.58, 0.50, 0.27], rock: [0.88, 0.98, 0.84], key: [1.18, 1.06, 0.74], shade: [0.32, 0.50, 0.52], fog: [0.11, 0.19, 0.18], glow: [1.0, 0.80, 0.45], amb: 0.50 },
-    stone: { lo: [0.15, 0.14, 0.20], mid: [0.34, 0.28, 0.29], hi: [0.60, 0.49, 0.38], acc: [0.28, 0.36, 0.28], rock: [1.0, 1.0, 1.0], key: [1.20, 1.0, 0.76], shade: [0.44, 0.46, 0.68], fog: [0.13, 0.14, 0.23], glow: [1.0, 0.72, 0.42], amb: 0.50 },
+    grotto: { lo: [0.13, 0.20, 0.31], mid: [0.29, 0.43, 0.54], hi: [0.60, 0.73, 0.77], acc: [0.80, 0.83, 0.82], rock: [0.86, 0.92, 1.06], key: [1.16, 1.0, 0.84], shade: [0.42, 0.52, 0.80], fog: [0.15, 0.22, 0.33], glow: [1.0, 0.76, 0.52], amb: 0.62 },
+    lava: { lo: [0.12, 0.08, 0.09], mid: [0.27, 0.17, 0.15], hi: [0.47, 0.31, 0.23], acc: [0.40, 0.17, 0.11], rock: [0.86, 0.70, 0.66], key: [1.20, 0.90, 0.66], shade: [0.42, 0.34, 0.46], fog: [0.17, 0.10, 0.11], glow: [1.0, 0.50, 0.22], amb: 0.62 },
+    moss: { lo: [0.09, 0.16, 0.13], mid: [0.26, 0.34, 0.20], hi: [0.55, 0.55, 0.30], acc: [0.58, 0.50, 0.27], rock: [0.88, 0.98, 0.84], key: [1.18, 1.06, 0.74], shade: [0.32, 0.50, 0.52], fog: [0.11, 0.19, 0.18], glow: [1.0, 0.80, 0.45], amb: 0.62 },
+    stone: { lo: [0.15, 0.14, 0.20], mid: [0.34, 0.28, 0.29], hi: [0.60, 0.49, 0.38], acc: [0.28, 0.36, 0.28], rock: [1.0, 1.0, 1.0], key: [1.20, 1.0, 0.76], shade: [0.44, 0.46, 0.68], fog: [0.13, 0.14, 0.23], glow: [1.0, 0.72, 0.42], amb: 0.62 },
     sky: { lo: [0.12, 0.15, 0.27], mid: [0.25, 0.29, 0.44], hi: [0.52, 0.50, 0.58], acc: [0.50, 0.42, 0.48], rock: [0.92, 0.90, 1.0], key: [1.20, 1.02, 0.86], shade: [0.42, 0.48, 0.78], fog: [0.13, 0.17, 0.30], glow: [1.0, 0.74, 0.55], amb: 0.62 },
   };
   PAL.crystal = PAL.ice = PAL.grotto;
@@ -118,7 +118,7 @@
       vec2 q = (p / uSize - vec2(0.5, 0.46)) * vec2(1.0, uSize.y / uSize.x * 1.55);
       float d = length(q) + (ragged - 0.5) * 0.07;
       float side = exp(-pow(length((p / uSize - vec2(0.10, 0.16)) * vec2(1.0, 0.6)) * 5.5, 2.0)) + exp(-pow(length((p / uSize - vec2(0.90, 0.16)) * vec2(1.0, 0.6)) * 5.5, 2.0));
-      return smoothstep(0.52, 0.05, d) + 0.55 * side;
+      return smoothstep(0.50, 0.08, d) + 0.75 * side;
     }
     vec3 air(vec3 c, float depth, float h){ float f = smoothstep(uFar.x, uFar.y, depth) * 0.85; return mix(c, uFog * (1.0 + 0.25 * h), f); }
   `;
@@ -127,7 +127,7 @@
   function kitMaterial(kind) {
     return new T.ShaderMaterial({
       uniforms: U,
-      defines: kind === 'leaf' ? { LEAF: 1 } : kind === 'ice' ? { ICE: 1 } : kind === 'prop' ? { PROP: 1 } : {},
+      defines: kind === 'leaf' ? { LEAF: 1 } : kind === 'ice' ? { ICE: 1 } : kind === 'prop' ? { PROP: 1 } : kind === 'dark' ? { DARK: 1 } : {},
       side: kind === 'leaf' ? T.DoubleSide : T.FrontSide,
       vertexShader: /* glsl */`
         attribute vec4 tone;
@@ -147,14 +147,30 @@
           vec3 c = vC;
           #if !defined(LEAF) && !defined(PROP)
             c *= uRock;
-            c *= 0.80 + 0.42 * b.r;                                                   // brush dabs in the pigment
+            #ifdef ICE
+              c *= 0.93 + 0.14 * b.r;
+            #else
+              c *= 0.80 + 0.42 * b.r;
+            #endif
+                                                              // brush dabs in the pigment
             c = mix(c, c * (uMid * 1.9 + 0.12), 0.38 * smoothstep(0.40, 0.70, big));     // whole stretches of wall lean to the cave's colour
             float top = smoothstep(0.55, 0.85, N.y);
+            // level tops take one continuous painting, so a row of blocks reads as a single slab
+            float slab = texture2D(tBrush, vW.xz * 0.074 + (b.r - 0.5) * 0.02).b, tone_ = texture2D(tBrush, vW.zx * 0.083 + 0.4).g;
+            vec3 face = mix(vec3(0.44, 0.37, 0.34), vec3(0.80, 0.69, 0.54), smoothstep(0.34, 0.66, tone_ * 0.65 + b.r * 0.35));
+            #ifdef ICE
+              face = mix(vec3(0.30, 0.43, 0.56), vec3(0.66, 0.76, 0.80), smoothstep(0.30, 0.66, tone_ * 0.75 + b.r * 0.15 + 0.10 * N.x + 0.05));
+            #endif
+            #ifdef DARK
+              face *= vec3(0.50, 0.44, 0.46);
+            #endif
+            face *= uRock * 0.86 * (0.62 + 0.38 * smoothstep(0.03, 0.4, slab));
+            c = mix(c, face, top * smoothstep(0.80, 0.95, vY) * 0.80);
             c = mix(c, uAcc * (0.75 + 0.5 * b.r), top * smoothstep(0.52, 0.62, big + 0.22 * (b.r - 0.5)) * 0.62);   // snow, moss, ash lie on the tops
           #else
             c *= 0.86 + 0.28 * b.r;
           #endif
-          c *= 0.88 + 0.24 * vI.g;
+          c *= 0.94 + 0.12 * vI.g;
           float sun = dot(N, normalize(vec3(-0.45, 0.80, 0.42)));
           float lit = smoothstep(-0.10, 0.62, sun + (b.r - 0.5) * 0.18);
           vec4 e = echoAt(vW.xz + N.xz * 0.45, b.r);
@@ -163,13 +179,16 @@
           L += e.rgb * (0.35 + 0.95 * lit) * (1.0 - out_);
           L *= 0.46 + 0.54 * smoothstep(-0.05, 0.75, vY);                            // the foot of the rock sits in shadow
           #ifdef ICE
-            c = mix(c, c * 1.25 + vec3(0.05, 0.09, 0.12), smoothstep(0.1, 1.0, vY) * 0.7);
+            c = c * vec3(0.80, 0.88, 0.95);
             L += uShade * 0.26 * (1.0 - lit);                                          // light passes through ice
           #endif
           #ifdef LEAF
-            L = mix(L, L * uKey, 0.4) * (0.75 + 0.5 * smoothstep(0.2, 1.1, vY));
+            float g_ = clamp(0.62 * smoothstep(0.15, 1.05, vY) + 0.55 * (b.r - 0.42) + 0.30 * (vI.g - 0.5) + 0.25 * N.y, 0.0, 1.0);
+            c = mix(c, mix(uLo * 0.9, mix(uMid * vec3(0.72, 1.0, 0.95), uHi * vec3(0.78, 0.98, 0.9), smoothstep(0.55, 1.15, g_)), smoothstep(0.05, 0.6, g_)), 0.72);
+            L = mix(L, L * uKey, 0.25) * (0.75 + 0.5 * smoothstep(0.2, 1.1, vY));
           #endif
-          c *= L;
+          { float m_ = dot(L, vec3(0.3333)); L *= m_ < 0.55 ? 1.0 : (0.55 + 0.62 * (1.0 - exp(-(m_ - 0.55) / 0.62))) / m_; }                                // bright light rolls off like paint, never to white
+          c *= L * 1.12;
           c += uGlow * vC * uLava * (1.0 - smoothstep(0.0, 0.62, vY)) * (1.0 - lit * 0.5) * 0.95;    // lit from below by lava
           float seen = vI.r;
           c = mix(uLo * 0.5, c, smoothstep(0.0, 0.55, seen));
@@ -198,7 +217,7 @@
             vec3 L = uShade * uAmb * 0.95;
           #else
             vec4 e = echoAt(p, b.r); float pool = poolAt(p, b.r);
-            vec3 L = mix(uShade, uKey, 0.18 + 0.62 * pool) * (uAmb * 0.74 + 0.52 * pool) + e.rgb * 1.0;
+            vec3 L = mix(uShade * 1.15, uKey, 0.12 + 0.70 * pool) * (uAmb * 0.98 + 0.62 * pool) + e.rgb * 0.85;
             // rock that has been heard sits on the floor: a soft shadow at its foot
             float s = texture2D(tLight, (p + vec2(-0.32, 0.25)) / uSize).a; L *= 1.0 - 0.52 * smoothstep(0.05, 0.85, max(e.a, s));
             vec2 q = min(p, uSize - p); L *= 0.55 + 0.45 * smoothstep(0.8, 2.6, min(q.x, q.y));
