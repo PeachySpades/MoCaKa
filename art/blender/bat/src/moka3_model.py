@@ -303,7 +303,7 @@ def wing(memb, bones, s, hi=1, style='classic', marks=None):
     dk = lambda t, q: tuple(x * (1.05 + .35 * math.sin(q)) for x in mix(PAL['dark'], srgb("#4A3A4E"), .35 + .3 * t)); DM = lambda t: D_
     tube(bones, [poly([P["S"], P["E"], P["W"]], k / (14 * hi)) for k in range(14 * hi + 1)], lambda t: .031 * (1 - .52 * smoothstep(.1, .9, t)) + .004 * math.exp(-((t - .72) / .14) ** 2), aw, dk, DM, 8 * hi, ((ke, .62), (1, .66)))
     for f, r0, N in ((f3, .0118, 12), (f4, .0108, 11), (f5, .0108, 11), (f2, .0088, 6)):
-        tube(bones, [f[0](k / (N * hi)) + V(0, 0, .002) for k in range(N * hi + 1)], lambda t: r0 * (1 - .78 * t) + .0008, f[1], dk, DM, 6 * hi, ((.48, .62), (.03, .40)))
+        tube(bones, [f[0](k / (N * hi)) + V(0, 0, .002) for k in range(N * hi + 1)], lambda t: r0 * (1 - .78 * t) + .0008, f[1], dk, DM, 5 * hi, ((.48, .62), (.03, .40)))
     a, b, c = P["W"], P["W"].lerp(P["T"], .55) + V(s * .006, 0, .016), P["T"]; tube(bones, [a.lerp(b, t).lerp(b.lerp(c, t), t) for t in [k / (6 * hi) for k in range(6 * hi + 1)]], lambda t: .0165 * (1 - .85 * t ** 1.4) + .0008, lambda t: {n("fore"): 1 - smoothstep(0, .3, t), n("thumb"): smoothstep(0, .3, t)}, lambda t, q: mix(PAL['dark'], srgb("#B9A9A0"), smoothstep(.55, .75, t)), DM, 6 * hi)
     if marks is not None:         # one freckle on each knuckle, top side
         for f, r in ((f3, .0030), (f4, .0028), (f5, .0026)):
@@ -326,7 +326,7 @@ def face(eyes, gloss, lids, nose, teeth, mouth, hi=1):
     R = EYE['r']
     for s in (1, -1):
         S = "L" if s > 0 else "R"; c = V(EYE['c'][0] * s, *EYE['c'][1:]); f = V(EYE['d'][0] * s, *EYE['d'][1:]).normalized(); u = f.cross(V(0, 0, 1)).normalized(); v = u.cross(f)
-        dirn = lambda th, ph: f * math.cos(th) + (u * math.cos(ph) + v * math.sin(ph)) * math.sin(th); NP = 28; rows = []
+        dirn = lambda th, ph: f * math.cos(th) + (u * math.cos(ph) + v * math.sin(ph)) * math.sin(th); NP = 22; rows = []
         for th in (0, .16, .30, .40, .44, .54, .66, .78, .86, .90, .96, 1.10, 1.35, 1.7, 2.2):
             row = []
             for k in range(NP):
