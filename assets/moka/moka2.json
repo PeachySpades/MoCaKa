@@ -1,7 +1,7 @@
 {
  "fps": 30,
  "units": "metres, glTF Y-up, faces +Z (Blender -Y)",
- "origin": "body centre in flight; hang/perch soles 0.37 from origin",
+ "origin": "body centre in flight; perch is upright with soles 0.37 BELOW the origin, hang is inverted with soles 0.37 ABOVE it",
  "wingspan": 1.62,
  "scale_vs_old_moka_glb": 1.24,
  "tris": {
@@ -103,17 +103,17 @@
    "contact": 7
   },
   "squeak": {
-   "frames": 14,
+   "frames": 20,
    "loop": false,
-   "contact": null
+   "contact": 3
   },
   "call": {
-   "frames": 30,
+   "frames": 36,
    "loop": false,
-   "contact": null
+   "contact": 9
   },
   "bite": {
-   "frames": 16,
+   "frames": 22,
    "loop": false,
    "contact": 6
   },
@@ -123,7 +123,7 @@
    "contact": null
   },
   "surprise": {
-   "frames": 20,
+   "frames": 26,
    "loop": false,
    "contact": null
   },
@@ -143,7 +143,7 @@
    "contact": null
   },
   "bite_lunge": {
-   "frames": 18,
+   "frames": 22,
    "loop": false,
    "contact": 5
   },
@@ -153,9 +153,9 @@
    "contact": 5
   },
   "echo_attack": {
-   "frames": 21,
+   "frames": 27,
    "loop": false,
-   "contact": 7
+   "contact": 8
   },
   "grab_hold": {
    "frames": 24,
@@ -173,42 +173,42 @@
    "contact": 3
   },
   "dodge_L": {
-   "frames": 14,
+   "frames": 18,
    "loop": false,
    "contact": null
   },
   "dodge_R": {
-   "frames": 14,
+   "frames": 18,
    "loop": false,
    "contact": null
   },
   "dodge_back": {
-   "frames": 14,
+   "frames": 18,
    "loop": false,
    "contact": null
   },
   "hit_front": {
-   "frames": 15,
+   "frames": 22,
    "loop": false,
    "contact": 1
   },
   "hit_back": {
-   "frames": 15,
+   "frames": 22,
    "loop": false,
    "contact": 1
   },
   "hit_L": {
-   "frames": 15,
+   "frames": 22,
    "loop": false,
    "contact": 1
   },
   "hit_R": {
-   "frames": 15,
+   "frames": 22,
    "loop": false,
    "contact": 1
   },
   "hit_heavy": {
-   "frames": 24,
+   "frames": 30,
    "loop": false,
    "contact": 1
   },
@@ -238,7 +238,7 @@
    "contact": 1
   },
   "clash": {
-   "frames": 12,
+   "frames": 18,
    "loop": false,
    "contact": 3
   },
@@ -273,5 +273,47 @@
   "mouth",
   "teeth",
   "nose"
- ]
+ ],
+ "holds": {
+  "bite_lunge": [
+   5,
+   9
+  ],
+  "bite": [
+   6,
+   11
+  ],
+  "echo_attack": [
+   8,
+   16
+  ],
+  "call": [
+   10,
+   20
+  ],
+  "squeak": [
+   3,
+   9
+  ],
+  "surprise": [
+   4,
+   12
+  ],
+  "clash": [
+   3,
+   8
+  ],
+  "hit_dirs": [
+   2,
+   7
+  ],
+  "hit_heavy": [
+   2,
+   10
+  ],
+  "dodge_back": [
+   3,
+   9
+  ]
+ }
 }

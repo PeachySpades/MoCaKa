@@ -407,9 +407,150 @@ def clips():
         return merge(flight(.3), {"fwd": .05 * k - .06 * rec, "pitch": 10 * k - 20 * rec, "curl": 12 * k, "head_p": 10 * k - 10 * rec, "ear_flat": .9 * k,
                 "squint": .8 * k, "brow": -.7 * k, "jaw": 8 * k, "sweep": 38 * k, "raise_": 16 * k, "cup": 20 * k, "spread": 6 * k, "elbow": -10 * k})
     C["clash"] = (12, False, clash)
+    exaggerated(C)
     return C
 
-CONTACT = {"bite": 6, "bite_lunge": 5, "dash": 5, "echo_attack": 7, "escape": 3, "clash": 3, "bump": 1,
+def hk(f, a, b, c, d, over=.14, k=1.3):
+    """hold envelope: snaps up a->b (slight overshoot), holds b..c (with a faint tremor), settles c->d with an undershoot"""
+    if f <= a: return 0.0
+    if f < b: return back_out((f - a) / (b - a), k)
+    if f <= c: return 1.0 + .03 * math.sin((f - b) * 1.9)
+    if f < d:
+        x = (f - c) / (d - c); return (1 - ease(x)) - over * math.sin(math.pi * x) * (1 - x)
+    return 0.0
+
+def exaggerated(C):
+    """v2 action clips: extremes held 3-6 frames, bigger body angles and wing shape changes, longer settles,
+       so each one reads on its own at gameplay size."""
+    def squeak(f):     # overlay
+        h = hk(f, 0, 3, 9, 19)
+        return {"jaw": 26 * h, "head_p": -16 * h, "head_r": 10 * h, "chest": -8 * h, "pitch": -10 * h, "ear_perk": 1.0 * h, "ear_spread": .4 * h,
+                "brow": .8 * h, "lidU": -10 * h, "raise_": 24 * h, "spread": 10 * h, "cup": 10 * h, "legs": -20 * h, "toes": 30 * h}
+    C["squeak"] = (20, False, squeak)
+
+    def call(f):       # overlay: echolocation, shout from frame 9
+        br = hk(f, 0, 6, 8, 10); sh = hk(f, 8, 10, 20, 34); p = sh * math.sin(f * 2.4)
+        return {"chest": -12 * br + 8 * sh, "head_p": 16 * br - 22 * sh, "jaw": 34 * sh + 3 * p, "ear_flat": .6 * br, "ear_perk": 1.0 * sh, "ear_spread": .9 * sh,
+                "brow": .9 * sh, "lidU": -12 * sh, "squint": .3 * br, "raise_": 30 * br - 14 * sh, "sweep": -14 * br + 30 * sh, "spread": 10 * sh, "cup": 14 * sh,
+                "pitch": -10 * br + 8 * sh, "curl": 10 * br - 10 * sh}
+    C["call"] = (36, False, call)
+
+    def bite(f):       # overlay: jaw shuts at frame 6, held chomp with a little shake
+        w = hk(f, 0, 3, 4, 6); ch = hk(f, 5, 6, 11, 21); m = max(w, ch)
+        jaw = env(f, [(0, 0), (3, 26), (5, 34), (6, 0), (21, 0)])
+        return {"jaw": jaw, "head_p": -16 * w + 18 * ch, "chest": -6 * w + 6 * ch, "pitch": -10 * w + 12 * ch, "curl": 10 * w - 8 * ch, "fwd": -.03 * w + .05 * ch,
+                "head_r": 8 * ch + 6 * math.sin(f * 1.8) * ch, "ear_flat": 1.0 * m, "squint": .7 * m, "brow": -.8 * m,
+                "raise_": 28 * w - 18 * ch, "sweep": -24 * w + 16 * ch, "elbow": 20 * w, "wrist": 26 * w}
+    C["bite"] = (22, False, bite)
+
+    def surprise(f):   # overlay: squash, then a big startled hold
+        cr = hk(f, 0, 2, 2, 4); k = hk(f, 2, 4, 12, 25)
+        return {"lift": .05 * k - .02 * cr, "pitch": -14 * k, "head_p": -14 * k + 6 * cr, "chest": -6 * k, "curl": -10 * k + 10 * cr,
+                "ear_perk": 1.0 * k, "ear_spread": .8 * k, "lidU": -18 * k, "lidD": -8 * k, "brow": 1.0 * k, "jaw": 12 * k,
+                "raise_": 40 * k - 10 * cr, "spread": 12 * k, "cup": -8 * k, "legs": -30 * k, "toes": -20 * k}
+    C["surprise"] = (26, False, surprise)
+
+    def bite_lunge(f):  # contact frame 5, jaws held shut through frame 9
+        w = hk(f, 0, 3, 3, 5); lu = hk(f, 4, 5, 9, 21); m = max(w, lu)
+        jaw = env(f, [(0, 0), (3, 14), (4, 36), (5, 0), (21, 0)])
+        return merge(flight(.4), {"fwd": .18 * lu - .04 * w, "pitch": 26 * lu - 20 * w, "curl": 18 * w - 12 * lu, "head_p": -22 * w + 18 * lu, "jaw": jaw,
+                "head_r": 6 * lu * math.sin(f * 1.7), "ear_flat": 1.0 * m, "squint": .8 * m, "brow": -.9 * m,
+                "raise_": 44 * w - 26 * lu, "sweep": -40 * w + 30 * lu, "elbow": 30 * w + 8 * lu, "wrist": 36 * w, "legs": -40 * lu + 20 * w, "toes": 30 * lu})
+    C["bite_lunge"] = (22, False, bite_lunge)
+
+    def echo_attack(f):  # deep breath, shout from frame 8 held to 16, recoil
+        br = hk(f, 0, 6, 7, 9); sh = hk(f, 8, 9, 16, 26)
+        jit = sh * math.sin(f * 3.1) * (1 if 8 <= f <= 16 else 0)
+        return merge(flight(.3), {"chest": -14 * br + 10 * sh, "pitch": -16 * br + 14 * sh, "fwd": .08 * sh - .04 * br + .015 * jit,
+                "head_p": 20 * br - 26 * sh, "jaw": 38 * sh, "ear_flat": .9 * br, "ear_perk": 1.0 * sh, "ear_spread": 1.0 * sh,
+                "brow": 1.0 * sh - .4 * br, "lidU": -14 * sh, "squint": .5 * br, "curl": 12 * br - 14 * sh, "legs": 30 * sh - 20 * br,
+                "raise_": 40 * br - 16 * sh, "sweep": -18 * br + 36 * sh, "spread": 12 * sh, "cup": 16 * sh})
+    C["echo_attack"] = (27, False, echo_attack)
+
+    def dodge(dirn):
+        sg = {"L": 1, "R": -1}[dirn]; inner, outer = ("L", "R") if sg > 0 else ("R", "L")
+        def fn(f):
+            roll = 360 * ease(ss(1, 11, f)); tk = hk(f, 0, 2, 10, 13); fl = hk(f, 10, 12, 14, 17)
+            d = merge(flight(.5), {"roll": roll * sg, "side": .34 * sg * ease(ss(0, 11, f)) - .12 * sg * ss(12, 17, f), "curl": 16 * tk,
+                                   "ear_flat": 1.0 * tk, "squint": .6 * tk, "head_y": 14 * sg * tk, "legs": 40 * tk,
+                                   "raise_": 30 * fl, "spread": 10 * fl, "cup": 16 * fl, "pitch": -14 * fl, "ear_perk": .6 * fl, "brow": .5 * fl})
+            d["fold_" + inner] = .95 * tk; d["raise__" + outer] = 30 * tk; d["sweep_" + outer] = -20 * tk; d["elbow_" + outer] = 20 * tk
+            return d
+        return fn
+    C["dodge_L"] = (18, False, dodge("L")); C["dodge_R"] = (18, False, dodge("R"))
+
+    def dodge_back(f):
+        k = hk(f, 0, 3, 9, 17)
+        return {"fwd": -.3 * ease(ss(0, 8, f)) + .1 * ss(10, 17, f), "pitch": -56 * k, "head_p": 30 * k, "curl": 14 * k, "legs": -60 * k, "toes": 40 * k,
+                "ear_flat": .9 * k, "squint": .4 * k, "sweep": 44 * k, "raise_": 34 * k, "cup": 22 * k, "spread": 10 * k}
+    C["dodge_back"] = (18, False, dodge_back)
+
+    def hit_dir(dirn):   # body leaves first, head and ears whip after
+        hx, hy = {"front": (0, -1), "back": (0, 1), "L": (1, 0), "R": (-1, 0)}[dirn]
+        def fn(f):
+            k = hk(f, 0, 2, 7, 21, .2); kh = hk(f, 1, 4, 9, 21, .2)
+            return {"side": -.12 * hx * k, "fwd": .12 * hy * k, "pitch": (40 * hy - 10) * k, "roll": -36 * hx * k, "yaw": 16 * hx * k,
+                    "head_p": 34 * hy * kh, "head_r": 26 * hx * kh, "head_y": -16 * hx * kh, "curl": 20 * hy * k,
+                    "squint": 1.0 * k, "brow": -.8 * k, "jaw": 14 * k, "ear_flat": .5 * k, "droop": 12 * k,
+                    "raise_": 44 * k, "raise__L": 20 * k * (1 if hx >= 0 else -.4), "raise__R": 20 * k * (1 if hx <= 0 else -.4),
+                    "sweep": 26 * hy * k, "elbow": 20 * k, "wrist": 28 * k, "legs": -36 * hy * k, "toes": -20 * k}
+        return fn
+    for d in ("front", "back", "L", "R"): C["hit_" + d] = (22, False, hit_dir(d))
+
+    def hit_heavy(f):
+        k = hk(f, 0, 2, 10, 29, .2); kh = hk(f, 1, 5, 13, 29, .2)
+        return {"fwd": -.22 * k, "pitch": -62 * k, "roll": 40 * kh, "yaw": 26 * k, "lift": .05 * k, "head_p": -40 * kh, "head_r": 30 * kh,
+                "curl": -20 * k, "squint": 1.0 * k, "brow": -1.0 * k, "jaw": 20 * k, "ear_flat": .6 * k, "droop": 16 * kh,
+                "raise_": 64 * k, "raise__R": -36 * kh, "sweep": -30 * k, "elbow": 36 * kh, "wrist": 46 * kh, "legs": -60 * k, "toes": -24 * k}
+    C["hit_heavy"] = (30, False, hit_heavy)
+
+    def clash(f):      # contact frame 3, braced block held to 8, rattled recoil
+        k = hk(f, 0, 3, 8, 17); rec = hk(f, 3, 5, 8, 14)
+        return merge(flight(.3), {"fwd": .07 * k - .08 * rec, "pitch": 16 * k - 26 * rec, "roll": 6 * math.sin(f * 2.5) * rec, "curl": 18 * k,
+                "head_p": 14 * k - 12 * rec, "ear_flat": 1.0 * k, "squint": .9 * k, "brow": -.9 * k, "jaw": 10 * k,
+                "sweep": 50 * k, "raise_": 22 * k, "cup": 28 * k, "spread": 10 * k, "elbow": -14 * k, "wrist": -10 * k, "legs": -30 * k, "toes": 30 * k})
+    C["clash"] = (18, False, clash)
+    surfaces(C)
+
+PERCH_LIFT = -0.100      # upright on a rock: soles 0.37 BELOW the origin (rest soles sit at -0.27)
+
+def perch_base(f):
+    """upright perch idle, 90-frame loop: weight shifts, looks around, ear flicks, a wing re-tuck"""
+    hy = env(f, [(0, 0), (12, 0), (20, 28), (38, 28), (46, -22), (62, -22), (70, 0), (90, 0)])
+    hr = env(f, [(0, 0), (14, 0), (22, 12), (36, 12), (44, -6), (60, -6), (68, 0), (90, 0)])
+    rt = hk(f, 72, 76, 78, 88, .1)
+    return merge(breathe(f, 45), {
+        "lift": PERCH_LIFT, "fold": 1 - .35 * rt, "raise_": 30 * rt, "sweep": 10 * rt, "chest": 3 * rt, "curl": 6 - 4 * rt,
+        "legs": 0, "toes": 25, "roll": 3 * wave(f, 90), "side": .008 * wave(f, 90), "leg_L": 4 * wave(f, 90), "leg_R": -4 * wave(f, 90),
+        "head_y": hy, "look_y": .4 * hy, "head_r": hr, "head_p": -4 + 6 * hk(f, 40, 46, 56, 62, 0), "ear_perk": .3,
+        "flick_L": 18 * blink_at(f, [26], 6), "flick_R": 16 * blink_at(f, [52], 5) + 12 * blink_at(f, [57], 5),
+        "blink": blink_at(f, [10, 48])})
+
+def surfaces(C):
+    C["perch"] = (90, True, perch_base)
+
+    def takeoff(f):          # starts from the upright perch
+        cr = env(f, [(0, 0), (5, 1), (8, 0)]); pu = env(f, [(4, 0), (7, 1), (12, 0)]); op = ss(3, 8, f)
+        d = {"lift": PERCH_LIFT * (1 - ss(5, 10, f)) - .04 * cr + .06 * pu + .02 * ss(8, 23, f), "fold": 1 - op,
+             "pitch": env(f, [(0, 0), (5, -12), (9, 14), (23, 12)]), "curl": 6 + 14 * cr - 8 * pu,
+             "head_p": env(f, [(0, -4), (5, 10), (9, -12), (23, -10)]), "legs": env(f, [(0, 0), (5, -10), (9, 40), (23, 55)]), "toes": 25 * (1 - pu),
+             "ear_perk": .3 + .4 * cr, "ear_flat": .5 * pu, "squint": .3 * cr,
+             "raise_": env(f, [(0, 0), (5, 44), (8, -50), (12, 0)]) * (1 - ss(12, 14, f)), "sweep": 14 * cr,
+             "elbow": 30 * cr * (1 - pu), "wrist": 40 * cr * (1 - pu)}
+        if f >= 11: d["flap"] = dict(period=10, t=f - 11 + 5, amp_up=52, amp_down=42, sweep_amp=12, base_raise=8, bob=.013)
+        return d
+    C["takeoff"] = (24, False, takeoff)
+
+    def land(f):             # flare onto a rock, contact at frame 9, settles into perch frame 0
+        fl = env(f, [(0, .4), (5, 1), (10, .3), (16, 0)]); ct = ss(8, 10, f); PL = PERCH_LIFT
+        return {"lift": env(f, [(0, .10), (9, PL), (11, PL - .03), (16, PL + .008), (23, PL)]),
+                "pitch": env(f, [(0, -30), (6, -45), (10, -6), (16, 3), (23, 0)]), "curl": env(f, [(0, -4), (10, 16), (16, 4), (23, 6)]),
+                "head_p": env(f, [(0, 18), (8, 12), (11, -10), (17, -2), (23, -4)]), "legs": env(f, [(0, -55), (8, -30), (10, 0), (23, 0)]), "toes": 25 * ct,
+                "raise_": 30 * fl, "sweep": 26 * fl, "cup": 16 * fl, "fold": ss(9, 20, f), "ear_perk": .3 + .3 * fl,
+                "ear_flat": .3 * ct * (1 - ss(14, 20, f)), "squint": .3 * ct * (1 - ss(14, 22, f)), "brow": .3 * fl}
+    C["land"] = (24, False, land)
+
+CONTACT = {"bite": 6, "bite_lunge": 5, "dash": 5, "echo_attack": 8, "call": 9, "squeak": 3, "escape": 3, "clash": 3, "bump": 1,
            "hit_front": 1, "hit_back": 1, "hit_L": 1, "hit_R": 1, "hit_heavy": 1, "ko": 1, "recover": 6, "land": 9, "takeoff": 7, "grab": 7}
 
 def bake_all(rig, only=None):

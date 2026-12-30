@@ -58,7 +58,8 @@ def blend_poses(a, b, t):
 
 # ---------------------------------------------------------------- wings
 SIDES = (("L", 1), ("R", -1))
-FOLD = dict(down=78, back=10, roll=-30, elbow=122, fore_up=-10)
+JAW_MAX = 22.0
+FOLD = dict(down=86, back=4, roll=10, elbow=130, fore_up=30, f4=125, f5=108, fdroop=-40)   # tight roost fold (fold_t3 variant 5)
 
 def wing_pose(P, R, S, s, raise_=0.0, sweep=0.0, twist=0.0, elbow=0.0, wrist=0.0, spread=0.0, droop=0.0, thumb=0.0, fold=0.0, cup=0.0):
     """raise_: shoulder elevation (deg, + up). sweep: + forward. twist: + leading edge down.
@@ -72,9 +73,9 @@ def wing_pose(P, R, S, s, raise_=0.0, sweep=0.0, twist=0.0, elbow=0.0, wrist=0.0
     P.rot(R, "fore." + S, fwd_axis, -elbow * (1 - fold) + FOLD["elbow"] * fold)
     P.rot(R, "fore." + S, up_axis, FOLD["fore_up"] * fold)
     # fingers: wrist fold folds all fingers back along the forearm
-    for f, fan, fz in (("f2", -1.0, 150), ("f3a", -.4, 137), ("f4a", .3, 101), ("f5a", 1.0, 66)):
+    for f, fan, fz in (("f2", -1.0, FOLD.get("f2", 150)), ("f3a", -.4, FOLD.get("f3", 137)), ("f4a", .3, FOLD.get("f4", 101)), ("f5a", 1.0, FOLD.get("f5", 66))):
         P.rot(R, f + "." + S, fwd_axis, -wrist * (1 - fold) - fz * fold + fan * spread)
-        P.rot(R, f + "." + S, up_axis, -droop * (1 - fold) * (.6 if f == "f2" else 1) - 10 * fold - cup * .4)
+        P.rot(R, f + "." + S, up_axis, -droop * (1 - fold) * (.6 if f == "f2" else 1) - FOLD.get("fdroop", 10) * fold - cup * .4)
     for f in ("f3b", "f4b", "f5b"):
         P.rot(R, f + "." + S, up_axis, -droop * .9 * (1 - fold) - cup)
         P.rot(R, f + "." + S, fwd_axis, -12 * fold)
@@ -140,7 +141,9 @@ def face(P, R, lidU=0.0, lidD=0.0, blink=0.0, brow=0.0, jaw=0.0, cheek=0.0, look
         P.rot(R, "brow." + S, Vector((0, -1, 0)), -12 * brow * s * .5)
         P.move(R, "cheek." + S, (.003 * s * cheek, -.002 * cheek, .004 * cheek))
         P.rot(R, "eye." + S, Vector((0, 0, 1)), look[0]); P.rot(R, "eye." + S, Vector((1, 0, 0)), look[1])
+    jaw = JAW_MAX * math.tanh(jaw / JAW_MAX) if jaw > 0 else jaw          # soft limit: wide gapes stretched the chin
     P.rot(R, "mouth", Vector((1, 0, 0)), jaw)
+    P.rot(R, "head", Vector((1, 0, 0)), -.25 * jaw)                         # head tips back a little to share the gape
     return P
 
 # ---------------------------------------------------------------- baking
