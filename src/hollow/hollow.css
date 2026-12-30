@@ -43,7 +43,7 @@ input[type=range] { width: 100%; accent-color: var(--ink); } input[type=checkbox
 #hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; text-shadow: 0 0 3px rgba(4, 8, 14, 0.95), 0 1px 8px rgba(4, 8, 14, 0.8); }
 #hud svg { filter: drop-shadow(0 0 2px rgba(4, 8, 14, 0.9)); } .fades { opacity: 0.6; transition: opacity 1.2s; } .fades.now { opacity: 1; transition-duration: 0.15s; } [data-hud="quiet"] .fades:not(.now) { opacity: 0; }
 #hud .top { position: absolute; left: var(--sl); top: var(--st); display: grid; gap: 7px; justify-items: start; } #hearts, #glyphs, #seeds { display: flex; align-items: center; gap: 5px; }
-#hearts svg { width: 19px; height: 19px; color: rgba(240, 234, 224, 0.4); fill: rgba(4, 8, 14, 0.5); } #hearts svg.on { color: var(--rose); fill: var(--rose); } #hearts.hurt { animation: beat 0.4s; } @keyframes beat { 30% { transform: scale(1.18); } }
+#hearts svg { width: 19px; height: 19px; color: rgba(240, 234, 224, 0.4); fill: rgba(4, 8, 14, 0.5); } #hearts svg.on, #hearts svg.on * { color: var(--rose); fill: var(--rose); } #hearts.hurt { animation: beat 0.4s; } @keyframes beat { 30% { transform: scale(1.18); } }
 #glyphs svg { width: 21px; height: 21px; color: rgba(240, 234, 224, 0.42); } #glyphs svg.on { color: var(--amber); } #seeds { margin-left: 8px; font-size: 1.05rem; } #seeds svg { width: 18px; height: 18px; color: var(--amber); } .top .line { display: flex; align-items: center; gap: 6px; }
 #objective { position: absolute; left: 50%; top: var(--st); transform: translateX(-50%); font: 400 clamp(1.05rem, 4.4vmin, 1.4rem)/1.2 var(--heading); white-space: nowrap; opacity: 0; transition: opacity 1s; } #objective.now { opacity: 1; }
 #toast { position: absolute; left: 50%; top: 66%; transform: translateX(-50%); max-width: 70vw; font-size: 1.16rem; text-align: center; text-wrap: balance; opacity: 0; transition: opacity 0.4s; } #toast.on { opacity: 1; }
@@ -67,3 +67,6 @@ kbd { min-width: 1.5em; padding: 1px 6px; border: 1px solid rgba(240, 234, 224, 
 @media (max-height: 480px) { :root { --st: max(10px, env(safe-area-inset-top, 0px)); --sb: max(9px, env(safe-area-inset-bottom, 0px)); } .row { min-height: 35px; } #title .card { gap: 8px; } #hint { font-size: 0.98rem; } }
 @media (prefers-reduced-motion: reduce) { .panel, #hearts.hurt { animation: none; } }
 body:has(.panel:not([hidden])) #hud, body:has(.panel:not([hidden])) #touch, body:has(.panel:not([hidden])) .corner { display: none; }
+
+/* short screens: the pause rows sit two abreast so nothing has to scroll */
+@media (max-height: 430px) { #pause .card { width: min(46rem, 100%); grid-template-columns: 1fr 1fr; column-gap: 34px; } #pause h2, #pause .btns { grid-column: 1 / -1; } #pause h2 { font-size: 1.5rem; margin-bottom: 4px; } #pause .row { grid-template-columns: 7.2rem minmax(0, 1fr) auto; min-height: 40px; gap: 8px; } }

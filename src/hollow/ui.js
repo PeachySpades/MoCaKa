@@ -124,7 +124,7 @@ export class UI {
     const found = G.glyphs.size + '/' + G.seeds.size, hp = G.hearts;
     $('glyphs').innerHTML = ['falls', 'garden', 'crown'].map((g) => icon('glyph', G.glyphs.has(g) ? 'on' : '')).join('');
     $('seeds').innerHTML = icon('seed') + `${G.seeds.size} / ${G.A.layout.starseeds.length}`;
-    $('hearts').innerHTML = Array.from({ length: G.maxHearts }, (_, i) => icon('heart', i < hp ? 'on' : '')).join('');
+    $('hearts').innerHTML = Array.from({ length: G.maxHearts }, (_, i) => `<svg class="i ${i < hp ? 'on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path fill="${i < hp ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.4" d="M12 19.6C6.3 15.7 3.5 12.4 3.7 8.9 3.9 5.700 8.700 3.900 12 8c2.300-3.700 7.800-2.700 8.300 1 .5 3.700-2.900 7-8.300 10.600z"/></svg>`).join('');
     if (found !== this.found) { this.found = found; this.wake('finds', 6); }
     if (hp !== this.hp) { if (hp < this.hp) { const h = $('hearts'); h.classList.remove('hurt'); void h.offsetWidth; h.classList.add('hurt'); } this.hp = hp; this.wake('hearts', hp <= 1 ? 9999 : 6); }
   }

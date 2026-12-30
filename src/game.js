@@ -72,6 +72,10 @@
         master.gain.value = muted ? 0 : 1;
         master.connect(ac.destination);
         sfxBus = ac.createGain(); sfxBus.connect(master);
+        // a short stone room behind every effect
+        const len = Math.floor(ac.sampleRate * 1.1), ir = ac.createBuffer(2, len, ac.sampleRate);
+        for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); let low = 0; for (let i = 0; i < len; i++) { const f = i / len; low += ((Math.random() * 2 - 1) - low) * (0.55 - 0.42 * f); q[i] = low * (1 - f) ** 3.2 * (i < 700 ? i / 700 : 1); } }
+        const room = ac.createConvolver(), wet = ac.createGain(); room.buffer = ir; wet.gain.value = 0.30; sfxBus.connect(room); room.connect(wet); wet.connect(master);
         musicBus = ac.createGain(); musicBus.gain.value = 0.55; musicBus.connect(master);
         noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate);
         const d = noiseBuf.getChannelData(0);
@@ -134,7 +138,7 @@
   const sfx = {
     squeak() { tone(2300, 3600, 0.08, 'sine', 0.1); tone(2300, 3600, 0.08, 'sine', 0.03, 0.22); },
     moth() { tone(880, 1320, 0.14, 'triangle', 0.1); tone(1320, 1760, 0.18, 'triangle', 0.07, 0.08); },
-    hurt() { tone(240, 70, 0.3, 'square', 0.07); },
+    hurt() { tone(150, 48, 0.22, 'sine', 0.22); hiss(0.05, 0.12, 1200, undefined, sfxBus, 'bandpass'); tone(1500, 620, 0.20, 'triangle', 0.06, 0.03); tone(1580, 640, 0.18, 'sine', 0.03, 0.05); },
     wake() { tone(320, 160, 0.25, 'sawtooth', 0.035); },
     crash() { tone(180, 40, 0.35, 'triangle', 0.12); hiss(0.4, 0.08, 400, undefined, sfxBus, 'lowpass'); },
     empty() { tone(260, 180, 0.12, 'sine', 0.06); },
@@ -150,15 +154,16 @@
     chomp() { tone(420, 90, 0.16, 'square', 0.09); tone(300, 60, 0.18, 'square', 0.07, 0.12); hiss(0.08, 0.1, 2000); },
     // a monster hit by the BITE button: a hard little thwack
     // the BITE button: a quick lunge whoosh and a sharp snap of teeth (a lighter bigChomp)
-    slash() { hiss(0.1, 0.09, 1600, undefined, sfxBus, 'bandpass'); tone(1800, 300, 0.05, 'square', 0.1, 0.08); hiss(0.05, 0.14, 4000, ac && ac.currentTime + 0.08); },
-    swat() { tone(520, 110, 0.12, 'square', 0.08); hiss(0.06, 0.12, 1500); },
-    slurp() { tone(300, 1400, 0.3, 'sine', 0.08); },
-    dash() { tone(900, 260, 0.14, 'sawtooth', 0.045); hiss(0.18, 0.09, 1800, undefined, sfxBus, 'bandpass'); },
-    burp() { tone(140, 90, 0.28, 'sawtooth', 0.06); tone(110, 70, 0.2, 'sawtooth', 0.04, 0.12); },
+    slash() { hiss(0.09, 0.10, 1500, undefined, sfxBus, 'bandpass'); hiss(0.025, 0.20, 3800, ac && ac.currentTime + 0.075); tone(420, 150, 0.07, 'triangle', 0.10, 0.075); },
+    swat() { tone(210, 70, 0.12, 'sine', 0.18); hiss(0.05, 0.14, 1700, undefined, sfxBus, 'bandpass'); tone(620, 240, 0.08, 'triangle', 0.05, 0.01); },
+    slurp() { hiss(0.18, 0.07, 700, undefined, sfxBus, 'bandpass'); tone(260, 520, 0.18, 'sine', 0.05); },
+    dash() { hiss(0.22, 0.13, 900, undefined, sfxBus, 'bandpass'); hiss(0.10, 0.06, 2600, ac && ac.currentTime + 0.03, sfxBus, 'bandpass'); tone(240, 90, 0.16, 'sine', 0.09); },
+    burp() { tone(118, 84, 0.16, 'triangle', 0.06); },
     win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.22, 'triangle', 0.1, i * 0.11)); tone(1047, 1050, 0.6, 'sine', 0.06, 0.44); },
+    clash() { hiss(0.03, 0.22, 2800); tone(170, 48, 0.24, 'sine', 0.26); tone(523, 516, 0.45, 'triangle', 0.07); tone(698, 690, 0.40, 'triangle', 0.05, 0.004); hiss(0.14, 0.10, 800, undefined, sfxBus, 'bandpass'); },
     // battle
-    stun() { for (let k = 0; k < 4; k++) tone(700 - k * 60, 900 - k * 60, 0.09, 'triangle', 0.06, k * 0.08); },
-    block() { tone(1200, 1180, 0.25, 'sine', 0.08); tone(1800, 1790, 0.2, 'sine', 0.05, 0.02); hiss(0.1, 0.05, 3000); },
+    stun() { tone(180, 60, 0.18, 'sine', 0.18); for (let k = 0; k < 5; k++) tone(1240 - k * 130, 1100 - k * 120, 0.16, 'sine', 0.055 - k * 0.007, 0.02 + k * 0.06); tone(622, 610, 0.5, 'triangle', 0.035, 0.04); },
+    block() { hiss(0.03, 0.10, 3200); tone(392, 388, 0.5, 'triangle', 0.09); tone(1177, 1170, 0.35, 'sine', 0.05, 0.005); tone(110, 60, 0.12, 'sine', 0.14); },
     power() { [660, 880, 1100, 1320].forEach((f, i) => tone(f, f * 1.02, 0.1, 'square', 0.035, i * 0.05)); },
     beep() { tone(880, 880, 0.12, 'square', 0.05); },
     go() { tone(1320, 1320, 0.3, 'square', 0.06); tone(660, 660, 0.3, 'square', 0.04); },
@@ -167,18 +172,13 @@
     jump() { tone(320, 760, 0.16, 'sine', 0.07); tone(480, 1100, 0.12, 'triangle', 0.03, 0.03); },
     land() { tone(180, 90, 0.1, 'triangle', 0.07); hiss(0.08, 0.05, 700, undefined, sfxBus, 'lowpass'); },
     // a bite that snaps on empty air: a fast swish and a hollow clack
-    whiff() { hiss(0.14, 0.08, 2600, undefined, sfxBus, 'bandpass'); tone(520, 300, 0.06, 'square', 0.03, 0.1); },
+    whiff() { hiss(0.16, 0.10, 2200, undefined, sfxBus, 'bandpass'); hiss(0.02, 0.10, 3000, ac && ac.currentTime + 0.08); },
     beam() { tone(2400, 300, 0.35, 'sawtooth', 0.07); tone(1600, 200, 0.3, 'square', 0.04, 0.02); hiss(0.25, 0.08, 3000); },
     warn() { tone(90, 60, 1.2, 'sawtooth', 0.05); hiss(1.2, 0.05, 300, undefined, sfxBus, 'lowpass'); },
     // the dash-bite: a whoosh in, a hard snap of teeth, then a meaty crunch (duel.js)
-    bigChomp() {
-      hiss(0.16, 0.12, 1400, undefined, sfxBus, 'bandpass'); tone(500, 1400, 0.12, 'sawtooth', 0.04);
-      tone(1800, 300, 0.05, 'square', 0.12, 0.11); hiss(0.05, 0.18, 4000, ac && ac.currentTime + 0.11);
-      tone(160, 45, 0.3, 'square', 0.11, 0.13); tone(95, 40, 0.35, 'triangle', 0.14, 0.13);
-      for (let k = 0; k < 4; k++) hiss(0.06, 0.1 - k * 0.018, 900 + k * 500, ac && ac.currentTime + 0.17 + k * 0.055, sfxBus, 'bandpass');
-    },
+    bigChomp() { hiss(0.05, 0.08, 1200, undefined, sfxBus, 'bandpass'); const t0 = ac && ac.currentTime + 0.05; hiss(0.022, 0.30, 3600, t0); hiss(0.05, 0.20, 1500, t0, sfxBus, 'bandpass'); tone(140, 42, 0.26, 'sine', 0.30, 0.05); tone(360, 120, 0.08, 'triangle', 0.13, 0.05); for (let k = 0; k < 3; k++) hiss(0.045, 0.10 - k * 0.028, 700 + k * 420, ac && ac.currentTime + 0.10 + k * 0.045, sfxBus, 'bandpass'); tone(311, 300, 0.7, 'sine', 0.03, 0.08); },
     // echo parry: a bright metallic ting with a rising shimmer (duel.js)
-    parry() { tone(2600, 2500, 0.3, 'triangle', 0.09); tone(3900, 3850, 0.22, 'sine', 0.06, 0.01); tone(1300, 2600, 0.12, 'square', 0.04); hiss(0.08, 0.08, 5000); },
+    parry() { hiss(0.02, 0.14, 5200); tone(1568, 1560, 0.55, 'sine', 0.10); tone(2349, 2340, 0.42, 'sine', 0.055, 0.01); tone(3136, 3120, 0.30, 'sine', 0.03, 0.02); tone(784, 1568, 0.10, 'triangle', 0.05); tone(120, 70, 0.10, 'sine', 0.12); },
     // special power-ups (duel.js): fireball whoosh and burst, thunder crack, stone wall, ice, twister, ghost
     fire() { hiss(0.35, 0.12, 900, undefined, sfxBus, 'bandpass'); tone(320, 120, 0.3, 'sawtooth', 0.05); tone(900, 300, 0.2, 'triangle', 0.04); },
     boom() { tone(150, 40, 0.4, 'square', 0.09); hiss(0.45, 0.14, 700, undefined, sfxBus, 'lowpass'); hiss(0.12, 0.08, 3000); },
