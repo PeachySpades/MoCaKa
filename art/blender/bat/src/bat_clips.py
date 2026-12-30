@@ -344,11 +344,12 @@ def clips():
                 "ear_flat": .8 * k, "squint": .3 * k, "sweep": 34 * k, "raise_": 26 * k, "cup": 16 * k, "spread": 6 * k}
     C["dodge_back"] = (14, False, dodge_back)
 
-    def hit_dir(dirn):
-        # body leaves first, head and ears whip after (head keys trail the body by 2 frames)
+    def hit_dir(dirn, st=1.0):
+        # body leaves first, head and ears whip after (head keys trail the body by 2 frames); st scales the blow
         vec = {"front": (0, -1), "back": (0, 1), "L": (1, 0), "R": (-1, 0)}[dirn]
+        n = int(round(14 * (.75 + .25 * st)))
         def fn(f):
-            k = envo(f, [(0, 0), (2, 1), (7, .35), (14, 0)]); kh = envo(f, [(0, 0), (4, 1), (9, .2), (14, 0)])
+            k = st * envo(f, [(0, 0), (2, 1), (n * .5, .35), (n, 0)]); kh = st * envo(f, [(0, 0), (4, 1), (n * .65, .2), (n, 0)])
             hx, hy = vec   # direction the blow came from (model space): we fly away from it
             return {"side": -.07 * hx * k, "fwd": .07 * hy * k, "pitch": 26 * hy * k, "roll": -22 * hx * k, "yaw": 10 * hx * k,
                     "head_p": 24 * hy * kh, "head_r": 18 * hx * kh, "head_y": -10 * hx * kh, "curl": 14 * hy * k,
@@ -356,7 +357,8 @@ def clips():
                     "raise_": 30 * k, "raise__L": 14 * k * (1 if hx >= 0 else -.4), "raise__R": 14 * k * (1 if hx <= 0 else -.4), "sweep": 18 * hy * k, "elbow": 12 * k,
                     "legs": -24 * hy * k}
         return fn
-    for d in ("front", "back", "L", "R"): C["hit_" + d] = (15, False, hit_dir(d))
+    for d in ("front", "back", "L", "R"):
+        C["hit_" + d] = (15, False, hit_dir(d))
 
     def hit_heavy(f):
         k = envo(f, [(0, 0), (2, 1), (10, .7), (23, 0)]); kh = envo(f, [(0, 0), (5, 1), (13, .4), (23, 0)])
