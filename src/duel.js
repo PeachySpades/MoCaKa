@@ -66,7 +66,7 @@
   // ROUND_LIMIT seconds brings an echo storm: every bat glows, nobody can hide.
   const ROUND_BANNER = 2.5, ROUND_LIMIT = 90, STORM_WARN = 10;
   let rule = 'bites', round = 1, roundClock = 0, roundEnd = null, storm = false, stormWarned = false, matchWinner = null;
-  const EAT_PULL = 0.35, EAT_TIME = 1.1;
+  const EAT_PULL = 0.24, EAT_TIME = 1.1;   // (was 0.35: the jaws close as the lunge lands)
   const SNAPSHOT_EVERY = 0.05;
   // Power-ups. The first four work the moment you grab them. The "special"
   // ones are held (one at a time; grabbing another swaps it) and used with
@@ -405,6 +405,7 @@
   let guide = null, noGuide = false;
   let lit, litBy, gridSent = 0;
   let clock = 0, countdown = 0, over = false, banner = null, morph = null, tileGlow = null;
+  let hold = 0;   // hit-stop: the whole match holds its breath for a few frames at a contact
   let slowmo = 0, shake = 0, powerTimer = 6, firstPower = true, snapTimer = 0, outbox = [], ringId = 0, ended = false;
   const remoteInput = new Map();         // slot -> { ix, iy }
 
@@ -492,7 +493,7 @@
     shots = []; twisters = []; thunders = []; bolts = []; novas = []; shatters = []; shieldPops = []; sinks = [];
     remoteInput.clear();
     guide = noGuide || window.__echoNoGuide ? null : { kind: 'match', t: 0 };
-    clock = 0; countdown = 3; over = false; ended = false; slowmo = 0; shake = 0;
+    clock = 0; countdown = 3; over = false; ended = false; slowmo = 0; shake = 0; hold = 0; window.EchoFeel?.clear();
     round = 1; roundClock = 0; roundEnd = null; storm = false; stormWarned = false; matchWinner = null; watchI = -1;
     powerTimer = powerWait('first'); firstPower = true; snapTimer = 0;
     banner = mode === 'client' ? null : { text: arenaMode === 'xtreme' ? 'Morphing Xtreme' : arena.def.name, rgb: arena.theme.wall, t: 3.2 };
@@ -519,7 +520,17 @@
     if (mode === 'host') outbox.push(ev);
   }
   function applyFx(ev) {
-    const s = (window.EchoAudio && window.EchoAudio.sfx) || {};
+    const s = (window.EchoAudio && window.EchoAudio.sfx) || {}, F = window.EchoFeel;
+    if (ev.k === 'hit') {
+      // a contact: mark, stop, push, buzz and acting together. ev.b = the bats in it
+      const mine = (ev.b || []).some((i) => bats[i] && isMine(bats[i])), rgb = bats[ev.b?.[0]]?.rgb;
+      F?.contact(ev.n, { ang: ev.a, mine }); if (!F) return;
+      if (ev.n === 'stun') { F.spawn('stun', ev.x, ev.y, { rgb }); F.spawn('hit', ev.x, ev.y, { ang: ev.a, rgb, s: 0.8 }); }
+      else if (ev.n === 'clash') { F.spawn('clash', ev.x, ev.y, { ang: ev.a, rgb, rgb2: bats[ev.b[1]]?.rgb }); for (const i of ev.b) F.note(i, 'clash', 1.1, 0.4); }
+      else if (ev.n === 'block') F.spawn('shock', ev.x, ev.y, { rgb: POWERS.shield.rgb });
+      else if (ev.n === 'bite') wake3(ev.x, ev.y, ev.a, rgb);
+      return;
+    }
     if (ev.k === 'sfx') (s[ev.n] || s[ev.alt])?.();
     else if (ev.k === 'burst') burst(ev.x, ev.y, ev.rgb, ev.n, ev.sp || 3, ev.sz || 4);
     else if (ev.k === 'popup') popups.push({ x: ev.x, y: ev.y, text: ev.text, rgb: ev.rgb, t: 0, life: ev.life || 0.9, big: !!ev.big });
@@ -528,6 +539,7 @@
     else if (ev.k === 'feathers') {
       for (let k = 0; k < 4; k++) particles.push({ x: ev.x, y: ev.y, vx: ev.face * (1 + Math.random()), vy: -0.5 - Math.random(), life: 1, rgb: ev.rgb, size: 6, feather: true });
     } else if (ev.k === 'slowmo') slowmo = ev.t;
+    else if (ev.k === 'gust') F?.spawn('puff', ev.x, ev.y, { ang: ev.a, rgb: bats[ev.i]?.rgb });
     else if (ev.k === 'tiles') for (const [k, v] of ev.c) { if (arena.grid[k] !== v) { arena.grid[k] = v; tileGlow[k] = 1; } }
     else if (ev.k === 'bolt') bolts.push({ id: ev.id, tgt: ev.tgt, x: ev.x, y: ev.y, t: 0, delay: ev.d, seed: ev.id * 97 });
     else if (ev.k === 'nova') novas.push({ x: ev.x, y: ev.y, o: ev.o, t: 0 });
@@ -539,7 +551,7 @@
       // a bite on a jumping bat: the jaws snap on empty air under it
       const a = bats[ev.a];
       if (a) misses.push({ eater: a, food: ev.f, x: ev.x, y: ev.y, ang: ev.ang, t: 0 });
-      for (const k of [-1, 1]) particles.push({ x: ev.x, y: ev.y, vx: k * 2.4, vy: -1.2, life: 0.45, rgb: '232, 236, 255', size: 4 });
+      F?.note(ev.f, Math.sin(ev.ang) > 0 ? 'dodge_L' : 'dodge_R', 1.2);
     } else if (ev.k === 'spop') shieldPops.push({ i: ev.i, x: ev.x, y: ev.y, t: 0 });
     else if (ev.k === 'shatter') {
       // a frozen bat breaks free: shards of ice fly off
@@ -562,12 +574,19 @@
           rgb: ['120, 230, 100', '170, 255, 120', '80, 190, 90'][k % 3], size: 5 + Math.random() * 3, leaf: true, spin: Math.random() * 6 });
       }
     } else if (ev.k === 'parry') {
-      parries.push({ x: ev.x, y: ev.y, ax: ev.ax, ay: ev.ay, rgb: ev.rgb, t: 0 });
+      const pb = bats.find((b) => !b.dead && Math.hypot(b.x - ev.x, b.y - ev.y) < 0.6), far = Math.hypot(ev.ax - ev.x, ev.ay - ev.y) > 0.3;
+      if (F) { const ang = far ? Math.atan2(ev.ay - ev.y, ev.ax - ev.x) : null; F.spawn('parry', ev.x, ev.y, { ang, rgb: ev.rgb }); F.contact('parry', { ang: ang ?? 0, mine: !!pb && isMine(pb) }); if (pb) F.note(pb.i, 'echo', 1.6, 0.35); }
+      else parries.push({ x: ev.x, y: ev.y, ax: ev.ax, ay: ev.ay, rgb: ev.rgb, t: 0 });
       // a bright two-tone ping; game.js may provide its own 'parry' sound
       if (s.parry) s.parry(); else { s.block?.(); s.crystal?.(); s.charged?.(); }
     }
   }
+  // motes of light knocked loose, most of them the way the blow went
+  function wake3(x, y, ang, rgb, n = 16) {
+    for (let k = 0; k < n; k++) { const a = ang + (Math.random() - 0.5) * 1.5, v = 2 + Math.random() * 5; particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.35 + Math.random() * 0.6, rgb: k % 3 ? rgb : '244, 238, 226', size: 2 + Math.random() * 3 }); }
+  }
   function burst(x, y, rgb, n, speed = 3, size = 4) {
+    n = Math.ceil(n * 0.6);   // (the marks in feel.js carry the hit now; these are only the dust of it)
     for (let k = 0; k < n; k++) {
       const a = Math.random() * Math.PI * 2, s = 1 + Math.random() * speed;
       particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + Math.random() * 0.6, rgb, size });
@@ -1055,7 +1074,7 @@
           attacker.dashT = 0;
           const kick = dashed ? 6 : 3;
           attacker.vx = (dx / d) * kick; attacker.vy = (dy / d) * kick;
-          fx({ k: 'burst', x: attacker.x, y: attacker.y, rgb: '255, 226, 120', n: 12 });
+          fx({ k: 'hit', n: 'stun', x: r2(attacker.x), y: r2(attacker.y), a: r2(Math.atan2(dy, dx)), b: [attacker.i, b.i] });
           fx({ k: 'sfx', n: 'stun' });
         }
       }
@@ -1063,8 +1082,7 @@
     parryCount++;
     fx({ k: 'parry', x: r2(b.x), y: r2(b.y), ax: r2(ax), ay: r2(ay), rgb: b.rgb });
     fx({ k: 'popup', x: b.x, y: b.y - 1.1, text: 'PARRY!', rgb: PARRY_RGB, big: true, life: 1 });
-    fx({ k: 'burst', x: b.x, y: b.y, rgb: PARRY_RGB, n: 18, sp: 4, sz: 4 });
-    fx({ k: 'shake', v: 0.15 });
+    hold = 0.06;
   }
   // the attack was not parried: note it, so a press a moment late still counts
   function noteHit(foe, by, x, y, vx, vy) {
@@ -1105,10 +1123,10 @@
     for (const [o, s] of [[a, -1], [b, 1]]) { o.biteT = 0; o.dashT = 0; o.vx = ux * s * 6; o.vy = uy * s * 6; o.seen = 1; }
     hitFrom(a, b.i); hitFrom(b, a.i);
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-    fx({ k: 'burst', x: mx, y: my, rgb: '255, 255, 255', n: 16, sp: 4 });
+    hold = 0.06;
+    fx({ k: 'hit', n: 'clash', x: r2(mx), y: r2(my), a: r2(Math.atan2(uy, ux)), b: [b.i, a.i] });
     fx({ k: 'popup', x: mx, y: my - 1, text: 'CLASH!', rgb: '232, 236, 255', big: true, life: 0.8 });
-    fx({ k: 'sfx', n: 'block' });
-    fx({ k: 'shake', v: 0.18 });
+    fx({ k: 'sfx', n: 'clash', alt: 'block' });
   }
 
   // ---- Actions -----------------------------------------------------------
@@ -1155,6 +1173,7 @@
     b.dashCd = DASH_COOLDOWN;
     b.seen = Math.max(b.seen, 0.5);
     fx({ k: 'sfx', n: 'dash' });
+    fx({ k: 'gust', x: r2(b.x), y: r2(b.y), a: r2(Math.atan2(uy, ux)), i: b.i });
   }
 
   // Jump: up over walls and echoes for JUMP_TIME seconds (see JUMP_TIME)
@@ -1297,6 +1316,7 @@
   function shieldBlock(b) {
     b.shield = false;
     fx({ k: 'spop', i: b.i, x: r2(b.x), y: r2(b.y) });
+    fx({ k: 'hit', n: 'block', x: r2(b.x), y: r2(b.y), a: r2(Math.atan2(b.vy, b.vx)), b: [b.i] });
     fx({ k: 'popup', x: b.x, y: b.y - 1, text: 'BLOCKED', rgb: POWERS.shield.rgb, life: 0.8 });
     fx({ k: 'sfx', n: 'block' });
   }
@@ -1484,7 +1504,7 @@
     eater.vx *= 0.3; eater.vy *= 0.3;
     eats.push({ eater, food: { ...food }, t: 0, chomped: false, burped: false, ang: Math.atan2(food.y - eater.y, food.x - eater.x) });
     knockedOut(food, RESPAWN_DELAY + EAT_TIME);
-    fx({ k: 'slowmo', t: 0.45 });
+    fx({ k: 'slowmo', t: 0.34 });
     fx({ k: 'sfx', n: 'slurp' });
     if (rule === 'bites' && eater.score >= winScore) { over = true; matchWinner = eater; }
     if (rule === 'survivor') checkRoundOver();
@@ -1616,14 +1636,12 @@
       const b = e.eater;
       b.mouth = e.t < EAT_PULL ? Math.min(1, e.t / 0.12) : 0;
       // the chomp sound starts with a short whoosh, so it begins just before the jaws snap
-      if (!e.snd && e.t >= EAT_PULL - 0.11) { e.snd = true; fx({ k: 'sfx', n: 'bigChomp', alt: 'chomp' }); }
+      if (!e.snd && e.t >= EAT_PULL - 0.05) { e.snd = true; fx({ k: 'sfx', n: 'bigChomp', alt: 'chomp' }); }
       if (!e.chomped && e.t >= EAT_PULL) {
         e.chomped = true;
         b.puff = 1;
-        const mx = b.x + b.face * R * 0.4, my = b.y + R * 0.3;
-        fx({ k: 'shake', v: 0.3 });
-        fx({ k: 'burst', x: mx, y: my, rgb: e.food.rgb, n: 22, sp: 4, sz: 5 });
-        fx({ k: 'burst', x: mx, y: my, rgb: '255, 255, 255', n: 8, sp: 3, sz: 3 });
+        hold = 0.07;
+        fx({ k: 'hit', n: 'bite', x: r2(b.x + Math.cos(e.ang) * 0.55), y: r2(b.y + Math.sin(e.ang) * 0.55), a: r2(e.ang), b: [e.food.i, b.i] });
         fx({ k: 'popup', x: b.x, y: b.y - 1.1, text: 'CHOMP!', rgb: b.rgb, big: true });
       }
       if (!e.burped && e.t >= EAT_TIME - 0.3) {
@@ -1874,7 +1892,8 @@
       return;
     }
     slowmo = Math.max(0, slowmo - rawDt);
-    const dt = slowmo > 0 ? rawDt * 0.35 : rawDt;
+    let dt = slowmo > 0 ? rawDt * 0.35 : rawDt;
+    if (hold > 0) { hold = Math.max(0, hold - rawDt); dt *= 0.08; }
     updateEats(rawDt);
 
     if (!over) { updateMorph(rawDt); updateLava(rawDt); }
@@ -1997,7 +2016,7 @@
       }
     }
     // a missed bite's snap: the whiff sound as the jaws close on nothing
-    for (const m of misses) if (!m.snd && m.t >= EAT_PULL - 0.06) { m.snd = true; fx({ k: 'sfx', n: 'whiff', alt: 'dash' }); }
+    for (const m of misses) if (!m.snd && m.t >= EAT_PULL - 0.08) { m.snd = true; fx({ k: 'sfx', n: 'whiff', alt: 'dash' }); }
 
     for (const c of crystals) {
       if (!c.on) {
@@ -2072,7 +2091,7 @@
           const push = 2 + 4 * (1 - d / ring.max);
           foe.vx = ((foe.x - ring.x) / k) * push;
           foe.vy = ((foe.y - ring.y) / k) * push;
-          fx({ k: 'burst', x: foe.x, y: foe.y, rgb: '255, 226, 120', n: 10 });
+          fx({ k: 'hit', n: 'stun', x: r2(foe.x), y: r2(foe.y), a: r2(Math.atan2(foe.vy, foe.vx)), b: [foe.i, ring.owner] });
           fx({ k: 'sfx', n: 'stun' });
         }
       }
@@ -2620,7 +2639,7 @@
       else if (follow && (follow.out || follow.dead)) follow = bats.find((b) => b.ctrl === 'local' && !b.out && !b.dead) || follow;
       const ok = window.EchoDuel3D.render({
         W, H, arena, bats, lit, litBy, tileGlow, near: senses(), clock, rings, beams: NO_BEAMS, crystals, powerups, eats, shake, follow,
-        batVisible, seenAt, batRgb: BAT_RGB, POWERS, BEAM_LIFE: 1, EAT_PULL, extra: extras3d,
+        batVisible, seenAt, over, winner: over ? (matchWinner ? matchWinner.i : bats.reduce((p, b) => (b.score > p.score ? b : p), bats[0]).i) : -1, batRgb: BAT_RGB, POWERS, BEAM_LIFE: 1, EAT_PULL, extra: extras3d,
         theme: TH().look, jumpH, squash: squashK, hopArc, jumpLift: JUMP_LIFT, big: bigArena, level: (b) => b.hv || 0, lava: lavaVis, lavaWarn,
       });
       if (ok) { render3dOverlay(follow); return; }
@@ -2721,14 +2740,8 @@
     }
     ctx.globalAlpha = 1;
 
-    for (const ring of rings) {
-      const f = 1 - ring.r / ring.max;
-      ctx.strokeStyle = `rgba(${BATS[ring.owner].rgb}, ${f * 0.95})`;
-      ctx.lineWidth = Math.max(2, PX * (ring.big ? 0.22 : 0.12));
-      ctx.beginPath(); ctx.arc(X(ring.x), Y(ring.y), ring.r * PX, 0, Math.PI * 2); ctx.stroke();
-    }
-
     const P2 = (x, y) => ({ x: X(x), y: Y(y), s: PX });
+    drawWaves(P2);
     drawTwisters2D(P2);
     drawNovas(P2);
     drawShots(P2);
@@ -2736,7 +2749,7 @@
     for (const p of particles) {
       ctx.fillStyle = `rgba(${p.rgb}, ${Math.min(1, p.life * 1.6)})`;
       if (p.feather || p.leaf || p.shard) particleShape(p, X(p.x), Y(p.y), p.size);
-      else ctx.fillRect(X(p.x) - p.size / 2, Y(p.y) - p.size / 2, p.size, p.size);
+      else window.EchoFeel.mote(ctx, X(p.x), Y(p.y), p.size, p.rgb, p.life * 1.6, p.vx, p.vy);
     }
 
     // (a bat hopping over a bite is drawn after the jaws, up above them)
@@ -2753,21 +2766,18 @@
     drawMisses((x, y) => ({ x: X(x), y: Y(y), s: PX }), (b) => ({ x: X(b.x), y: Y(b.y - jumpH(b) * 0.95 - 0.95), s: PX }));
     drawBats(true);
     drawFxExtras(P2, false);
-    drawParries((x, y) => ({ x: X(x), y: Y(y), s: PX }));
+    drawParries(P2); window.EchoFeel.draw(ctx, P2);
 
     for (const p of popups) {
       const k = p.t / p.life;
-      const pop = p.big ? 1 + 0.6 * Math.max(0, 1 - p.t * 6) : 1;
-      ctx.font = `700 ${Math.max(p.big ? 18 : 11, PX * (p.big ? 0.9 : 0.45)) * pop}px ${FONT}`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = `rgba(${p.rgb}, ${1 - k * k})`;
-      ctx.fillText(p.text, X(p.x), Y(p.y - k * 0.6));
+      window.EchoFeel.word(ctx, p.text, X(p.x), Y(p.y - k * 0.5), Math.max(p.big ? 17 : 13, PX * (p.big ? 0.62 : 0.4)), p.rgb, k, p.big);
     }
 
     drawBolts(P2);
     drawScreen();
   }
 
+  const drawWaves = (P) => { for (const g of rings) window.EchoFeel.wave(ctx, P, g, (x, y) => blockAt(x, y) || x < 1 || y < 1 || x > arena.w - 1 || y > arena.h - 1, { max: g.max, big: g.big, rgb: bats[g.owner]?.rgb, lead: '244, 238, 226' }); };
   // The 3D view draws the world; labels, sparks and the HUD go on the flat canvas on top
   function render3dOverlay(follow) {
     const P = window.EchoDuel3D.project;
@@ -2785,6 +2795,9 @@
       ctx.fillStyle = `rgba(${th.ambientRgb}, ${0.55 * l})`;
       ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(1.2, p.size * q.s * 0.6), 0, Math.PI * 2); ctx.fill();
     }
+    drawWaves(P);
+    for (const b of bats) if (!b.dead && batVisible(b) > 0.3) window.EchoFeel.trail(b.i, b.x, b.y, b.vx, b.vy, b.rgb, b.stun > 0 ? 0 : b.dashT > 0 ? 1 : Math.max(0, (Math.hypot(b.vx, b.vy) - 3.6) / 5), clock * 16);
+    window.EchoFeel.drawTrails(ctx, P);
     drawShots(P, true);
     // power-ups get their picture floating over them, so you can tell them apart
     for (const p of powerups) {
@@ -2802,7 +2815,7 @@
       const size = p.size * q.s / 34;
       ctx.fillStyle = `rgba(${p.rgb}, ${Math.min(1, p.life * 1.6)})`;
       if (p.feather || p.leaf || p.shard) particleShape(p, q.x, q.y, size);
-      else ctx.fillRect(q.x - size / 2, q.y - size / 2, size, size);
+      else window.EchoFeel.mote(ctx, q.x, q.y, size, p.rgb, p.life * 1.6, p.vx, p.vy);
     }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const b of bats) {
@@ -2826,9 +2839,7 @@
         ctx.beginPath(); ctx.arc(q.x, q.y, s * 0.6, 0, Math.PI * 2); ctx.stroke();
       }
       if (b.stun > 0 && !(b.ice > 0)) {
-        ctx.font = `700 ${Math.max(10, s * 0.32)}px ${FONT}`;
-        ctx.fillStyle = '#ffe278';
-        ctx.fillText('STUNNED', q.x, q.y - s * 0.95);
+        window.EchoFeel.daze(ctx, q.x, q.y - s * 0.62, s, clock + b.i, Math.min(1, b.stun * 2));
       }
       // no name tags: just a small arrow under your own bat
       if (isMine(b)) {
@@ -2841,15 +2852,12 @@
     // (the missed jaws snap down by the floor, under the bat hopping over them)
     drawMisses((x, y) => P(x, y, 0.12), (b) => P(b.x, b.y, lift3(b) + 0.75), 0.55);
     drawFxExtras(P, true);
-    drawParries(P);
+    drawParries(P); window.EchoFeel.draw(ctx, P);
     for (const p of popups) {
       const k = p.t / p.life;
-      const pop = p.big ? 1 + 0.6 * Math.max(0, 1 - p.t * 6) : 1;
-      const q = P(p.x, p.y - k * 0.6, 1);
+      const q = P(p.x, p.y - k * 0.5, 1);
       if (q.off) continue;
-      ctx.font = `700 ${Math.max(p.big ? 18 : 11, q.s * (p.big ? 0.9 : 0.45)) * pop}px ${FONT}`;
-      ctx.fillStyle = `rgba(${p.rgb}, ${1 - k * k})`;
-      ctx.fillText(p.text, q.x, q.y);
+      window.EchoFeel.word(ctx, p.text, q.x, q.y, Math.max(p.big ? 17 : 13, q.s * (p.big ? 0.58 : 0.38)), p.rgb, k, p.big);
     }
     drawBolts(P);
     drawScreen();
@@ -2876,20 +2884,6 @@
         const mx = b.x + ca * 0.3, my = b.y + sa * 0.3;
         const v = P(e.food.x + (mx - e.food.x) * ease, e.food.y + (my - e.food.y) * ease);
         if (flat) drawBat(e.food, v.x, v.y, { scale: 1 - 0.8 * ease, rot: k * 9, alpha: 1, stunned: true, tag: false });
-        else if (!v.off) {
-          const r = v.s * R * 1.15 * (1 - 0.8 * ease);
-          ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(k * 9);
-          ctx.fillStyle = e.food.color;
-          ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-          ctx.beginPath(); ctx.moveTo(-r * 0.6, -r * 0.2); ctx.lineTo(-r * 2.1, -r * 0.7); ctx.lineTo(-r * 1.5, r * 0.4); ctx.closePath();
-          ctx.moveTo(r * 0.6, -r * 0.2); ctx.lineTo(r * 2.1, -r * 0.7); ctx.lineTo(r * 1.5, r * 0.4); ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, r * 0.14);
-          for (const sd of [-1, 1]) {
-            const ex = sd * r * 0.35, ey = -r * 0.1, q2 = r * 0.16;
-            ctx.beginPath(); ctx.moveTo(ex - q2, ey - q2); ctx.lineTo(ex + q2, ey + q2); ctx.moveTo(ex + q2, ey - q2); ctx.lineTo(ex - q2, ey + q2); ctx.stroke();
-          }
-          ctx.restore();
-        }
       }
     }
     ctx.restore();

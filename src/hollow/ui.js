@@ -10,6 +10,7 @@ export class UI {
   constructor(store) {
     this.store = store;
     this.timers = {};
+    this.showHud(false);
   }
   loading(f, name) {
     $('loadbar').querySelector('i').style.width = Math.round(f * 100) + '%';

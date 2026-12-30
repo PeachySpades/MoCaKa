@@ -1,6 +1,6 @@
 // Moka for every mode that draws with the plain three.js build: Battle, Explore, Cave Run,
 // Co-op, the menus and the bat creator.  One Blender model, rig and clip library
-// (assets/hollow/moka.glb, see art/CHARACTER.md), lit by a small painted shader.
+// (assets/moka/moka2.glb, see art/CHARACTER.md), lit by a small painted shader.
 //
 //   EchoMoka.load()             loads the model once
 //   EchoMoka.rig(look)          one bat: { group, mats, tick, drive, play, dispose }
@@ -13,7 +13,7 @@
   const T = window.THREE;
   if (!T || !window.THREE_GLTFLoader) return;
   let src = null, loading = null; const waiting = [];
-  const FILE = 'assets/hollow/moka.glb', LITE = 'assets/hollow/moka_lod1.glb';
+  const FILE = 'assets/moka/moka2.glb', LITE = 'assets/moka/moka2_lod1.glb', SIZE = 1.24;
 
   function load() {
     if (loading) return loading;
@@ -24,6 +24,9 @@
     }).catch((e) => console.warn('moka', e));
     return loading;
   }
+  // the light version, for a cave full of bats: asked for when a big battle is chosen
+  let lite = null;
+  const loadLite = () => (lite ||= load().then(() => new Promise((ok, no) => new window.THREE_GLTFLoader().load(LITE, ok, undefined, no))).then((g) => { src.lite = g; }).catch((e) => console.warn('moka lod', e)));
   // clips that lie on top of the flight are stored as differences from the neutral pose
   const LAYER = ['squeak', 'call', 'bite', 'surprise', 'grab'], add = {};
   function prepare(g) { for (const c of g.animations) if (LAYER.includes(c.name)) add[c.name] = T.AnimationUtils.makeClipAdditive(c.clone()); }
@@ -42,18 +45,24 @@
   // ---- The painted shader: a warm key from above, cool shade, one rim of light ----
   const COMMON = `
     uniform vec3 uKey, uShade, uRim, uBody, uWing, uBelly, uFlashC, uEnv; uniform float uTint, uAlpha, uFlash, uMark, uTime, uSheen;
-    varying vec3 vN, vP, vC;
+    varying vec3 vN, vP, vC; varying vec2 vUv2;
+    #ifdef NRM
+    uniform sampler2D uNrm;
+    #endif
     vec3 disp(vec3 c){ return pow(max(c, 0.0), vec3(0.4545)); }`;
   const KIND = { fur: 0, membrane: 1, eye: 2, gloss: 3, mark: 4, mouth: 5, teeth: 6, nose: 7 };
-  function material(name, U) {
-    const k = KIND[name] ?? 0;
+  function material(name, U, nrm) {
+    const k = KIND[name] ?? 0; if (nrm) { U = { ...U, uNrm: { value: nrm } }; }
     const m = new T.ShaderMaterial({
-      uniforms: U, defines: { KIND: k }, transparent: true, side: k === 1 ? T.DoubleSide : T.FrontSide, vertexColors: true,
-      vertexShader: `varying vec3 vN, vP, vC;
+      uniforms: U, defines: nrm ? { KIND: k, NRM: 1 } : { KIND: k }, transparent: true, side: k === 1 ? T.DoubleSide : T.FrontSide, vertexColors: true,
+      vertexShader: `varying vec3 vN, vP, vC; varying vec2 vUv2;
         #include <common>
         #include <morphtarget_pars_vertex>
         #include <skinning_pars_vertex>
         void main(){
+          #ifdef NRM
+            vUv2 = uv;
+          #endif
           #include <beginnormal_vertex>
           #include <morphnormal_vertex>
           #include <skinbase_vertex>
@@ -71,7 +80,14 @@
         }`,
       fragmentShader: COMMON + `
         void main(){
-          vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+          vec3 N = normalize(vN);
+          #ifdef NRM
+            // fur and folds sculpted in Blender, without stored tangents
+            vec3 q0 = dFdx(vP), q1 = dFdy(vP); vec2 s0 = dFdx(vUv2), s1 = dFdy(vUv2); vec3 q1p = cross(q1, N), q0p = cross(N, q0);
+            vec3 Tn = q1p * s0.x + q0p * s1.x, Bn = q1p * s0.y + q0p * s1.y; float dt_ = max(dot(Tn, Tn), dot(Bn, Bn));
+            if (dt_ > 0.0) { vec3 nm = texture2D(uNrm, vUv2).xyz * 2.0 - 1.0; nm.xy *= 1.15; N = normalize((Tn * nm.x + Bn * nm.y) * inversesqrt(dt_) + N * nm.z); }
+          #endif
+          if (!gl_FrontFacing) N = -N;
           vec3 V = normalize(cameraPosition - vP), c = disp(vC);
           #if KIND <= 1
             // a chosen colour scheme is laid over the painting: darks, mids and lights keep their places
@@ -117,7 +133,7 @@
 
   function rig(look, o = {}) {
     if (!src) return null;
-    const g = new T.Group(), model = window.THREE_cloneSkinned(src.full.scene); g.add(model);
+    const g = new T.Group(), model = window.THREE_cloneSkinned((o.lite ? src.lite : src.full).scene); model.scale.setScalar(SIZE); g.add(model);
     const plain = !look || look.scheme === 'dusk', kind = look?.kind || 'classic';
     const U = {
       uKey: { value: new T.Vector3(1.22, 1.06, 0.92) }, uShade: { value: new T.Vector3(0.44, 0.47, 0.74) }, uRim: { value: new T.Vector3(0.36, 0.52, 0.78) }, uEnv: { value: new T.Vector3() },
@@ -129,7 +145,7 @@
       if (q.isBone) bones[q.name.replace('.', '')] = q;
       if (!q.isMesh) return;
       q.frustumCulled = false; q.castShadow = false;
-      const one = (m) => { const n = material(m.name.replace(/\..*$/, ''), U); mats.push(n); return n; };
+      const one = (m) => { const n = material(m.name.replace(/\..*$/, ''), U, m.normalMap); mats.push(n); return n; };
       q.material = Array.isArray(q.material) ? q.material.map(one) : one(q.material);
       const D = q.morphTargetDictionary; if (D) shape(q, D, look);
     });
@@ -249,5 +265,5 @@
     ctx.drawImage(s.c, i * CELL, 0, CELL, CELL, -d / 2, -d / 2, d, d); ctx.restore(); return true;
   }
 
-  window.EchoMoka = { load, rig, sprite, portrait, pick: (n) => (src ? pick(n) : null), get ready() { return !!src; }, when(f) { if (src) f(); else { waiting.push(f); load(); } }, clip: (n) => src?.clips[n] };
+  window.EchoMoka = { load, loadLite, rig, sprite, portrait, pick: (n) => (src ? pick(n) : null), get ready() { return !!src; }, when(f) { if (src) f(); else { waiting.push(f); load(); } }, clip: (n) => src?.clips[n] };
 })();

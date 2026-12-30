@@ -26,6 +26,8 @@ export class Creatures {
   }
   noise(pos, loud) { this.hush.hear(pos, loud); }
   calm() { this.hush.calm(); }
+  // is there anything within reach of a bite?
+  near(p, r) { return this.moths.list.some((m) => !(m.dead > 0) && m.p.distanceTo(p) < r); }
   bite(pos, dir, onEat) { if (this.moths.eat(pos, dir)) onEat(); }
 
   update(dt, time, bat, hurt, active) {
