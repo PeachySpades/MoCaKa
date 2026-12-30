@@ -225,13 +225,13 @@
   const PC = 420;
   function bakePortrait(job) {
     const S = studio(), k = rig(job.look), out = document.createElement('canvas'); out.width = out.height = PC;
-    S.r.setSize(PC, PC, false); const cam = new T.OrthographicCamera(-0.62, 0.62, 0.78, -0.46, 0.1, 10); cam.position.set(0, 0.25, 4); cam.lookAt(0, 0.14, 0);
-    k.group.rotation.y = 0.34; k.U.uRim.value.set(0.55, 0.72, 0.90); S.s.add(k.group); k.drive({ pose: 'perch' }, 0.6); S.r.clear(); S.r.render(S.s, cam); out.getContext('2d').drawImage(S.c, 0, 0);
+    S.r.setSize(PC, PC, false); const v = job.pose ? 1.62 : 1, cam = new T.OrthographicCamera(-0.62 * v, 0.62 * v, 0.78 * v - (v - 1) * 0.16, -0.46 * v - (v - 1) * 0.16, 0.1, 10); cam.position.set(0, 0.25, 4); cam.lookAt(0, 0.14, 0);
+    k.group.rotation.y = 0.34; k.U.uRim.value.set(0.55, 0.72, 0.90); S.s.add(k.group); if (job.pose) { k.play(job.pose); for (let i = 0; i < 9; i++) k.drive({ pose: 'hover' }, job.pose === 'defeat' ? 0.09 : 0.06); } else k.drive({ pose: 'perch' }, 0.6); S.r.clear(); S.r.render(S.s, cam); out.getContext('2d').drawImage(S.c, 0, 0);
     S.s.remove(k.group); k.dispose(); S.r.setSize(CELL, CELL, false); job.strip.c = out;
   }
-  function portrait(ctx, look, key, x, y, size) {
-    if (!src) { load(); return false; } const id = key + '/p'; let s = strips.get(id);
-    if (!s) { s = { c: null }; strips.set(id, s); queue.push({ look, strip: s, portrait: 1 }); if (!pumping) { pumping = true; setTimeout(pump, 0); } }
+  function portrait(ctx, look, key, x, y, size, pose = '') {
+    if (!src) { load(); return false; } const id = key + '/p' + pose; let s = strips.get(id);
+    if (!s) { s = { c: null }; strips.set(id, s); queue.push({ look, strip: s, portrait: 1, pose }); if (!pumping) { pumping = true; setTimeout(pump, 0); } }
     if (!s.c) return false; ctx.drawImage(s.c, x - size / 2, y - size / 2, size, size); return true;
   }
   let pumping = false;

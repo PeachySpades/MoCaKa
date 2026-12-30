@@ -148,6 +148,7 @@
     wall: '74, 222, 255', moth: '255, 226, 120', dust: '190, 200, 230', crystal: '150, 240, 255', exit: '120, 255, 170',
     danger: '255, 84, 104', owl: '255, 196, 64', stun: '255, 226, 120', ghost: '255, 190, 235', crawl: '160, 255, 120',
   };
+  for (const k in COL) COL[k] = window.EchoHud.mute(COL[k], 0.66);   // (glow that belongs in a cave)
   const PHASES = ['count', 'play', 'wipe', 'win', 'lose', 'exit'];
   const TITLES = { classic: 'Co-op Run', escape: 'Escape', hunt: 'Hunt' };
   const KINDS = ['spider', 'crawler', 'owl', 'ghost'];
@@ -3792,6 +3793,12 @@
 
   // a little bat for the scenes: o.ko (a fallen ghost: faded, X eyes), o.mouth (0..1), o.alpha
   function miniBat(x, y, r, rgb, o = {}) {
+    // the real bat, in the colours of whoever this stands for
+    const E = window.EchoLooks, who = bats.find((b) => b.rgb === rgb);
+    if (E && window.EchoMoka?.ready) {
+      const look = (who && who.look) || E.PRESETS?.[4]?.look || E.PRESETS?.[4] || null;
+      if (look) { ctx.save(); ctx.globalAlpha *= (o.alpha ?? 1) * (o.ko ? 0.45 : 1); if (o.ko) { ctx.translate(x, y); ctx.rotate(0.5); ctx.translate(-x, -y); } E.draw2D(ctx, look, x, y, r * 1.35, { face: o.face || 1, flap: performance.now() / 380 + (o.ph || 0) }); ctx.restore(); return; }
+    }
     const flap = Math.sin((guide ? guide.t : clock) * (o.ko ? 6 : 16) + (o.ph || 0));
     ctx.save();
     ctx.globalAlpha *= (o.alpha ?? 1) * (o.ko ? 0.45 : 1);

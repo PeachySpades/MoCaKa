@@ -3530,6 +3530,12 @@
 
   // A little bat for the guide's demos: o.stun (X eyes), o.mouth (0..1), o.ph (flap phase)
   function miniBat(x, y, r, rgb, o = {}) {
+    // the real bat, in the colours of whoever this stands for
+    const E = window.EchoLooks, who = bats.find((b) => b.rgb === rgb);
+    if (E && window.EchoMoka?.ready) {
+      const look = (who && who.look) || E.PRESETS?.[4]?.look || E.PRESETS?.[4] || null;
+      if (look) { ctx.save(); ctx.globalAlpha *= (o.alpha ?? 1) * (o.ko ? 0.45 : 1); if (o.ko) { ctx.translate(x, y); ctx.rotate(0.5); ctx.translate(-x, -y); } E.draw2D(ctx, look, x, y, r * 1.35, { face: o.face || 1, flap: performance.now() / 380 + (o.ph || 0) }); ctx.restore(); return; }
+    }
     const T = performance.now() / 1000, flap = o.stun ? 0.2 : Math.sin(T * 16 + (o.ph || 0));
     ctx.save();
     ctx.globalAlpha *= o.alpha ?? 1;

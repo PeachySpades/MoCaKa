@@ -44,8 +44,9 @@
     crystal: '150, 240, 255',
     checkpoint: '255, 196, 120',   // a warm lantern glow
     heart: '255, 107, 138',
-    moka: '#8b6cff',
+    moka: '#a993d6',
   };
+  for (const k in COL) if (COL[k][0] !== '#') COL[k] = window.EchoHud.mute(COL[k], 0.66);   // (glow that belongs in a cave)
 
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
@@ -686,6 +687,7 @@
   function endCave(won) {
     if (won) {
       const allMoths = stats.moths === L.moths.length;
+      setCast([{ look: myLook(), pose: 'victory' }]);
       const spare = moka.echoes >= L.def.spare;
       const stars = 1 + (allMoths ? 1 : 0) + (spare ? 1 : 0);
       const key = 'echo-caves-best-' + levelIndex;
@@ -694,7 +696,8 @@
       const last = levelIndex >= window.ECHO_LEVELS.length - 1;
       store.set('echo-caves-next', last ? 0 : levelIndex + 1);
       $('end-title').textContent = last ? 'You escaped all three caves!' : `Cave ${levelIndex + 1} cleared!`;
-      $('end-stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+      $('end-stars').textContent = '';
+      $('end-stars').innerHTML = [0, 1, 2].map((i) => `<svg class="${i < stars ? 'got' : ''}" aria-hidden="true"><use href="#i-moth"/></svg>`).join('');
       $('end-stars').setAttribute('aria-label', stars + ' of 3 stars');
       $('end-detail').innerHTML =
         `<li class="got">Found the exit${last ? ' of the last cave' : `. Next: ${window.ECHO_LEVELS[levelIndex + 1].name}`}</li>` +
@@ -702,8 +705,9 @@
         `<li class="${spare ? 'got' : ''}">Echoes left ${moka.echoes}, need ${L.def.spare}</li>` +
         (L.hearts.length ? `<li>Hidden hearts found ${L.hearts.filter((h) => h.got).length} of ${L.hearts.length}</li>` : '');
     } else {
+      setCast([{ look: myLook(), pose: 'defeat' }]);
       $('end-title').textContent = 'Moka needs a rest';
-      $('end-stars').textContent = '☆☆☆';
+      $('end-stars').textContent = '';
       $('end-stars').setAttribute('aria-label', 'No stars');
       $('end-detail').innerHTML = `<li>Squeak less near sleeping things, or fly past before they wake.</li>` +
         (checkpoint ? `<li>Back at the checkpoint you get full hearts and keep the moths found before it.</li>` : '');
@@ -714,6 +718,7 @@
     const dist = runDistance();
     const best = Math.max(dist, store.get('echo-caves-run-best') || 0);
     const isBest = dist >= best && dist > 0;
+    setCast([{ look: myLook(), pose: won || isBest ? 'victory' : 'defeat' }]);
     store.set('echo-caves-run-best', best);
     $('end-title').textContent = won ? 'You flew the whole tunnel!'
       : endReason === 'dark' ? 'Caught by the dark' : 'Moka needs a rest';
@@ -2184,7 +2189,7 @@
     $('end-title').textContent = d.title;
     $('end-stars').textContent = d.big;
     $('end-stars').removeAttribute('aria-label');
-    $('end-detail').innerHTML = d.lines.map((l) => `<li class="${l.got ? 'got' : ''}"${l.color ? ` style="color:${l.color}"` : ''}>${l.text}</li>`).join('');
+    $('end-detail').innerHTML = d.lines.map((l) => `<li class="${l.got ? 'got' : ''}"${l.color ? ` style="--c:${l.color}"` : ''}>${l.text}</li>`).join('');
     $('end-button').textContent = result.won ? 'Play again' : 'Try again';
     $('end-button').hidden = guest;
     $('menu-button').textContent = 'Main menu';
@@ -2192,7 +2197,21 @@
     lobbyLabels();
     $('end-wait').hidden = !guest;
     showOverlay('end');
+    const team = window.EchoCoop.bats || [], first = team[mySlot] || team[0]; setCast([first, ...team.filter((b) => b !== first)].map((b) => b && { look: b.look, pose: result.won ? 'victory' : 'defeat' }));
   }
+
+  // the end screen's picture: whoever won up front, the others behind them
+  let cast = [];
+  function paintCast() {
+    const c = $('end-cast'); if (!c || $('end-screen').hidden) return; const { w, h, d } = fitCanvas(c); if (!w || !h) return;
+    const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+    const [lead, ...rest] = cast; if (!lead) return; const K = Looks(), draw = (p, x, y, s) => { const l = K.clean(p.look || K.PRESETS[0].look || K.PRESETS[0]); window.EchoMoka?.portrait(g, l, K.key(l), x, y, s, p.pose); };
+    const big = Math.min(w * (rest.length ? 0.86 : 1.05), h * 1.02), sm = Math.min(big * 0.66, (w / Math.max(1, rest.length)) * 1.35);
+    g.globalAlpha = 0.72; rest.forEach((p, i) => draw(p, w * ((i + 0.5) / rest.length), h - sm * 0.42, sm)); g.globalAlpha = 1;
+    draw(lead, w / 2, h * (rest.length ? 0.40 : 0.5), big);
+  }
+  function setCast(list) { cast = list.filter((p) => p); requestAnimationFrame(paintCast); }
+  addEventListener('echo-sprite', () => paintCast()); addEventListener('resize', () => paintCast());
 
   // Online guests get the result from the host and can only wait for a rematch or go back to the room
   function endDuel({ winner, winnerCpu, standings, humans, rule }, { guest = false } = {}) {
@@ -2202,10 +2221,10 @@
     const me = duelCfg.online ? ['Mo', 'Ka', 'Ca', 'Bo', 'Zu', 'Ri', 'Pi', 'Lu'][duelCfg.mode === 'host' ? 0 : duelCfg.mySlot] : null;
     $('end-title').textContent = me === winner ? 'You win!'
       : winnerCpu && (humans === 1 || duelCfg.online) ? `${winner} (CPU) ate everyone!` : `${winner} wins!`;
-    $('end-stars').textContent = standings.map((p) => p.score).join(' – ');
+    $('end-stars').textContent = '';
     $('end-stars').setAttribute('aria-label', `Final ${unit}s ` + standings.map((p) => `${p.name} ${p.score}`).join(', '));
     $('end-detail').innerHTML = standings
-      .map((p, k) => `<li class="${k === 0 ? 'got' : ''}" style="color:${p.color}">${p.name}${p.cpu ? ' (CPU)' : ''}${p.name === me ? ' (you)' : ''}: ${p.score} ${unit}${p.score === 1 ? '' : 's'}</li>`)
+      .map((p, k) => `<li class="${k === 0 ? 'got' : ''}" style="--c:${p.color}">${p.name}${p.cpu ? ' (CPU)' : ''}${p.name === me ? ' (you)' : ''}: ${p.score} ${unit}${p.score === 1 ? '' : 's'}</li>`)
       .join('');
     $('end-button').textContent = 'Rematch';
     $('end-button').hidden = guest;
@@ -2214,6 +2233,7 @@
     lobbyLabels();
     $('end-wait').hidden = !guest;
     showOverlay('end');
+    const all = window.EchoDuel.bats || []; setCast(standings.map((p, k) => { const b = all.find((q) => q.name === p.name); return b && { look: b.look, pose: k ? 'defeat' : 'victory' }; }));
   }
 
   $('sound-toggle').addEventListener('click', () => { unlockAudio(); setMuted(!muted); });
