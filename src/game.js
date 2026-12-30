@@ -31,7 +31,7 @@
   // attacks: a dash bites any monster it touches; the wing slash swats everything in an arc in front
   const BITE_GRACE = 0.12, SLASH_R = 1.25, SLASH_ARC = Math.PI * 5 / 6, SLASH_TIME = 0.22, SLASH_COOLDOWN = 0.5;
   // both attacks show the battle's big chomp (src/chomp.js); a slash snaps a little faster
-  const BITE_PULL = 0.2, SLASH_PULL = 0.14, CHOMP_TAIL = 0.75;
+  const BITE_PULL = 0.05, SLASH_PULL = 0.09, CHOMP_TAIL = 0.75;
 
   const COL = {
     bg: '#05060d',
@@ -486,6 +486,7 @@
     moka.dashT = DASH_TIME;
     moka.biteT = DASH_TIME + BITE_GRACE;
     moka.dashCd = DASH_COOLDOWN;
+    window.EchoFeel.spawn('puff', moka.x, moka.y, { ang: Math.atan2(uy, ux) });
     sfx.dash();
   }
 
@@ -539,8 +540,9 @@
     h.bounced = false;
     if (h.kind === 'owl') h.state = 'ko';
     stats.kos++;
-    shake = Math.max(shake, 0.15);
-    burst(h.x, h.y, h.kind === 'owl' ? '200, 160, 110' : COL.danger, 14);
+    const ang = Math.atan2(h.y - moka.y, h.x - moka.x), rgb = h.kind === 'owl' ? '214, 178, 128' : COL.danger;
+    window.EchoFeel.contact('bite', { ang, mine: true }); window.EchoFeel.spawn('hit', h.x, h.y, { ang, rgb });
+    burst(h.x, h.y, rgb, 8);
     if (how === 'bite') {
       chomps.push({ ang: Math.atan2(h.y - moka.y, h.x - moka.x), t: 0, pull: BITE_PULL });
       pop(h.x, h.y - 0.7, 'CHOMP!', '255, 226, 120');
@@ -587,8 +589,8 @@
     const dx = moka.x - fromX, dy = moka.y - fromY, d = Math.hypot(dx, dy) || 1;
     moka.vx = (dx / d) * 5;
     moka.vy = (dy / d) * 5;
-    shake = 0.35;
-    burst(moka.x, moka.y, COL.danger, 14);
+    window.EchoFeel.contact('hurt', { ang: Math.atan2(dy, dx), mine: true }); window.EchoFeel.spawn('hit', moka.x, moka.y, { ang: Math.atan2(dy, dx), rgb: COL.danger });
+    burst(moka.x, moka.y, COL.danger, 8);
     sfx.hurt();
     if (moka.hearts <= 0) endGame(false, 'hearts');
   }
@@ -757,7 +759,6 @@
     if (moka.dashT > 0) {
       // dashing: no steering, just the burst (and a trail of sparks)
       moka.dashT -= dt;
-      if (Math.random() < 0.7) particles.push({ x: moka.x, y: moka.y, vx: 0, vy: 0, life: 0.3, rgb: '139, 108, 255' });
     } else if (ix || iy) {
       moka.vx += ix * ACCEL * dt;
       moka.vy += iy * ACCEL * dt;
@@ -1043,12 +1044,12 @@
   const DECO_CYAN = '120, 235, 255', DECO_VIOLET = '175, 125, 255';
   function render() {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    const sx = shake > 0 ? (Math.random() - 0.5) * shake * 18 : 0;
-    const sy = shake > 0 ? (Math.random() - 0.5) * shake * 18 : 0;
+    const kc = window.EchoFeel.camera(), jolt = shake * 11 * (Prefs_()?.get('motion') ?? 1);   // (a blow pushes the view along it and springs back)
+    const sx = (Math.random() - 0.5) * jolt - kc.x * PX, sy = (Math.random() - 0.5) * jolt - kc.y * PX;
     // In 3D the rock is drawn by view3d.js underneath; this canvas then only
     // carries the creatures, rings, sparks and HUD, lined up with the 3D cave.
     const in3d = !!L && view3d && !!window.EchoCave3D && window.EchoCave3D.render({
-      W, H, PX, cam, shake: { x: sx, y: sy }, level: L, near: nearGlow, moka, clock,
+      W, H, PX, cam, shake: { x: sx, y: sy }, level: L, near: nearGlow, moka: Object.assign(moka, { calls: stats.squeaks }), clock,
       bg: CAVE_BG, wall: COL.wall, fill: COL.wallFill, mokaColor: COL.moka, mokaR: MOKA_R, look: mokaLook(),
       // the bursting crystals, drawn among the ordinary ones (only some ceiling crystals are loose)
       hazards: L ? shardViews() : [],
@@ -1201,17 +1202,10 @@
     }
 
     // Sound rings
-    for (const ring of rings) {
-      const f = 1 - ring.r / RING_MAX;
-      ctx.strokeStyle = `rgba(${COL.wall}, ${f * 0.9})`;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(toX(ring.x), toY(ring.y), ring.r * PX, 0, Math.PI * 2); ctx.stroke();
-      if (ring.r > 0.8) {
-        ctx.strokeStyle = `rgba(${COL.wall}, ${f * 0.35})`;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(toX(ring.x), toY(ring.y), (ring.r - 0.6) * PX, 0, Math.PI * 2); ctx.stroke();
-      }
-    }
+    const Pj = (x, y) => ({ x: toX(x), y: toY(y), s: PX });
+    for (const ring of rings) window.EchoFeel.wave(ctx, Pj, ring, (x, y) => solid(Math.floor(x), Math.floor(y)), { max: RING_MAX, rgb: '143, 227, 210', lead: '244, 238, 226' });
+    window.EchoFeel.trail('m', moka.x, moka.y, moka.vx, moka.vy, '196, 204, 236', moka.dashT > 0 ? 1 : Math.max(0, (Math.hypot(moka.vx, moka.vy) - 3.4) / 5), clock * 16);
+    window.EchoFeel.drawTrails(ctx, Pj);
 
     for (const p of particles) {
       ctx.fillStyle = `rgba(${p.rgb}, ${Math.min(1, p.life * 1.6)})`;
@@ -1221,8 +1215,7 @@
         ctx.beginPath(); ctx.moveTo(px, py - r); ctx.lineTo(px + r * 0.3, py); ctx.lineTo(px, py + r); ctx.lineTo(px - r * 0.3, py); ctx.closePath(); ctx.fill();
         ctx.fillRect(px - r * 0.6, py - 0.75, r * 1.2, 1.5);
       } else {
-        const s = p.s || 4;
-        ctx.fillRect(toX(p.x) - s / 2, toY(p.y) - s / 2, s, s);
+        window.EchoFeel.mote(ctx, toX(p.x), toY(p.y), p.s || 4, p.rgb, p.life * 1.6, p.vx, p.vy);
       }
     }
 
@@ -1253,6 +1246,7 @@
         EchoChomp.draw(ctx, q, k, c.ang, c.t, color, rgb, c.pull);
       }
     }
+    window.EchoFeel.draw(ctx, Pj);
     if (mode === 'run') {
       // the creeping dark at the left edge
       const g = ctx.createLinearGradient(0, 0, PX * 1.6, 0);
@@ -1548,18 +1542,9 @@
   }
 
   // "Checkpoint!" and "+1 heart!" float up and fade
+  const Prefs_ = () => window.EchoPrefs;
   function drawPop(p, x, y) {
-    const a = Math.min(1, p.t * 6) * (1 - Math.max(0, p.t - 1) / 0.6), sc = 0.7 + 0.3 * Math.min(1, p.t * 5);
-    if (a <= 0) return;
-    ctx.save();
-    ctx.globalAlpha = a;
-    ctx.font = `700 ${Math.round(Math.max(15, PX * 0.42) * sc)}px ${Hud.TEXT}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10, 6, 30, 0.85)';
-    ctx.strokeText(p.text, x, y);
-    ctx.fillStyle = `rgb(${p.rgb})`;
-    ctx.fillText(p.text, x, y);
-    ctx.restore();
+    window.EchoFeel.word(ctx, p.text, x, y, Math.max(15, PX * 0.42), p.rgb, p.t / 1.6);
   }
 
   // Moka wears this device's bat look (looks.js) when there is one; it's read
@@ -2804,7 +2789,7 @@
       requestAnimationFrame(frame);
       return;
     }
-    if (state === 'play' && !frozen) update(dt);
+    if (state === 'play' && !frozen) update(dt * window.EchoFeel.slow);   // (hit-stop)
     else if (state === 'win' || state === 'lose') {
       clock += dt;
       for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }

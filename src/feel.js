@@ -50,8 +50,8 @@
     };
     if ((s.dash || 0) > m.dash + 0.03 && !s.held) k.play(s.soft ? 'dash' : 'lunge', 1.05);
     if ((s.bite || 0) > m.bite + 0.03) k.play('bite', 1.25);
-    if ((s.stun || 0) > m.stun + 0.12) { k.play(sp > 5.6 || s.stun > 2.2 ? 'hit_heavy' : from(), 1.1); k.flash(0.75); }
-    else if ((s.hurt || 0) > m.hurt + 0.12) { k.play(sp > 5.6 ? 'hit_heavy' : from(), 1.15); k.flash(0.8); }
+    if ((s.stun || 0) > m.stun + 0.12) { k.play(sp > 5.6 || s.stun > 2.2 ? 'hit_heavy' : from(), 1.1); k.flash(0.55); }
+    else if ((s.hurt || 0) > m.hurt + 0.12) { k.play(sp > 5.6 ? 'hit_heavy' : from(), 1.15); k.flash(0.6); }
     if (m.stun > 0 && !(s.stun > 0) && !s.held) k.play('recover', 1.25);
     if ((s.jump || 0) > m.jump + 0.05 && !(s.dash > 0)) k.play('takeoff', 1.35);
     if ((s.ring || 0) > m.ring) k.play(sp > 3 ? 'squeak' : 'echo', 1.25);
@@ -175,12 +175,12 @@
     const f = clamp(1 - ring.r / o.max, 0, 1), rgb = o.rgb || TEAL, R = ring.r; if (f <= 0 || R < 0.05) return;
     if (!ring.cast) { ring.cast = new Float32Array(RAYS + 1); for (let k = 0; k <= RAYS; k++) { const a = k % RAYS / RAYS * TAU, c = Math.cos(a), s = Math.sin(a); let d = 0.3; while (d < o.max + 0.4 && !solid(ring.x + c * d, ring.y + s * d)) d += 0.16; ring.cast[k] = d; } }
     const cast = ring.cast, q0 = P(ring.x, ring.y); if (q0.off && R < 2) return; g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
-    for (let j = 0; j < 3; j++) {
-      const r = R - j * (0.30 + 0.10 * j); if (r < 0.12) continue; const al = [0.95, 0.5, 0.26][j] * f, amp = 0.045 + 0.05 * (1 - f); let pen = 0;
+    for (let j = -1; j < 3; j++) {   // (-1: a wide soft band of pressed air under the leading line)
+      const r = R - Math.max(0, j) * (0.30 + 0.10 * j) - (j < 0 ? 0.10 : 0); if (r < 0.12) continue; const al = (j < 0 ? 0.20 : [0.85, 0.42, 0.2][j]) * f, amp = Math.min(0.07, r * 0.022) * (1 + 0.8 * (1 - f)); let pen = 0;
       for (let k = 0; k <= RAYS; k++) {
         const a = k / RAYS * TAU, open = r < cast[k] ? 1 : 2, rr = r + amp * (Math.sin(a * 7 + R * 3.1 + j) + 0.6 * Math.sin(a * 12 - R * 4.3)), p = P(ring.x + Math.cos(a) * rr, ring.y + Math.sin(a) * rr);
         if (p.off) { if (pen) g.stroke(); pen = 0; continue; }
-        if (open !== pen) { if (pen) { g.lineTo(p.x, p.y); g.stroke(); } g.strokeStyle = `rgba(${j ? rgb : o.lead || rgb}, ${open === 1 ? al : al * 0.16})`; g.lineWidth = Math.max(1, q0.s * (o.big ? 0.12 : 0.06) * (j ? 0.6 : 1) * (0.5 + 0.5 * f)); g.beginPath(); g.moveTo(p.x, p.y); pen = open; } else g.lineTo(p.x, p.y);
+        if (open !== pen) { if (pen) { g.lineTo(p.x, p.y); g.stroke(); } g.strokeStyle = `rgba(${j ? rgb : o.lead || rgb}, ${open === 1 ? al : al * 0.16})`; g.lineWidth = Math.max(1, q0.s * (o.big ? 0.12 : 0.06) * (j < 0 ? 5.5 : j ? 0.55 : 0.8) * (0.5 + 0.5 * f)); g.beginPath(); g.moveTo(p.x, p.y); pen = open; } else g.lineTo(p.x, p.y);
       }
       if (pen) g.stroke();
     }

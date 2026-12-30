@@ -1033,7 +1033,7 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
           let k2 = a;
           if (border) k2 = Math.max(a, open ? 0.3 : 0.62);
           // (lights in three are physically scaled, so stone needs a boost to read as bright blue-violet)
-          k2 = Math.min(1, k2 * 1.05) * 1.75;
+          k2 = Math.min(1, k2 * 1.05) * 1.75; if (paint) k2 = Math.max(k2, 0.55);   // (barely sensed rock is dark rock, not a black hole)
           // (themed blocks stand full height: bats stand on them)
           const top = border || blockMesh !== walls || style === 'lava' ? 1 : 0.6 + 0.4 * Math.min(1, a * 1.6);
           wallTop[k] = top * WALL_H;
@@ -1212,7 +1212,7 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
       const stunned = b.stun > 0;
       const flap = stunned ? 0.15 : Math.sin(clock * (b.dashT > 0 ? 40 : hop > 0 ? 28 : 16) + b.i);
       rig.g.position.set(x, BAT_Y + Math.sin(clock * 3 + b.i) * 0.05 + hop * (v.jumpLift || 1.1) + up * WALL_H + 0.55 * Math.sin(Math.PI * Math.min(1, toss * 1.2)), y);
-      rig.g.scale.setScalar(scale * 1.15 * (1 + 0.2 * hop));
+      rig.g.scale.setScalar(scale * (rig.body.drive ? 1.42 : 1.15) * (1 + 0.2 * hop));
       // just landed from a hop off a block: squash flat, a quick stretch, back to round
       const sq = v.squash ? v.squash(b) : 0, ha = v.hopArc ? v.hopArc(b) : 0;
       if (ha) rig.g.scale.multiplyScalar(1 + 0.14 * ha);   // (and a touch bigger, nearer you, at the top of a hop)
@@ -1242,7 +1242,7 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
       rig.shield.rotation.y = clock * 0.4;
       rig.shield.scale.setScalar(1 + 0.025 * Math.sin(clock * 4 + b.i));
       rig.stars.forEach((s, j) => {
-        s.visible = stunned;
+        s.visible = stunned && !rig.body.drive;
         const a = clock * 5 + j * 2.1;
         s.position.set(Math.cos(a) * 0.38, 0.45, Math.sin(a) * 0.38);
       });
