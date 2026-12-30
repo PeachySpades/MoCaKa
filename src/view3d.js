@@ -1586,6 +1586,7 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     c.motes.material.opacity = 0.45 + 0.2 * Math.sin(clock * 1.3);
 
     const dt = Math.max(0, Math.min(0.1, clock - c.last)); c.last = clock;
+    window.EchoFoes?.draw(c.scene, v.foes, dt * (window.EchoFeel?.slow ?? 1));
     // Co-op Run (coop.js) passes a whole team instead of Moka: v.bats, each
     // { x, y, vx, face, color, look (EchoLooks look, optional), alpha (0..1), hidden, flap (wing speed) }
     if (v.bats) {
@@ -1643,6 +1644,7 @@ ${tint ? 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(max(totalEmiss
     get supported() { return init(); },
     render: renderCave,
     reset() {
+      window.EchoFoes?.reset();
       if (cave && cave.bat) { dropRig(cave.bat); cave.bat = null; }
       if (cave && cave.team) { for (const r of cave.team) dropRig(r); cave.team = null; }
     },

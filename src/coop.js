@@ -2467,7 +2467,7 @@
         theme: explore && TH ? TH.look : null,
         mouth: L.mouth ? { x: L.mouth.x, y: L.mouth.y, r: L.mouth.r, open: exitOpen(), canvas: mouthCanvas() } : null,
         // the loose crystals, drawn among the ordinary ceiling crystals
-        hazards: shardViews(),
+        hazards: shardViews(), foes: foeViews(),
         bats: bats.map((b) => ({
           x: b.x, y: b.y + (b.ko ? Math.sin(clock * 2.4 + b.i) * 0.12 : 0), vx: b.vx, vy: b.vy, i: b.i, dash: b.dashT, hurt: b.hurt, ko: b.ko,
           bite: chomps.reduce((q, c) => (c.bat === b.i ? Math.max(q, 1 - c.t) : q), 0), ring: rings.reduce((q, g) => (g.owner === b.i && g.id > q ? g.id : q), 0), face: b.face, color: b.color, look: b.look || null,
@@ -2517,6 +2517,7 @@
         const edges = [[x, y, x + s, y], [x + s, y, x + s, y + s], [x, y + s, x + s, y + s], [x, y, x, y + s]];
         ctx.beginPath();
         for (let i = 0; i < 4; i++) if (open[i]) { ctx.moveTo(edges[i][0], edges[i][1]); ctx.lineTo(edges[i][2], edges[i][3]); }
+        if (threeD && window.EchoCave3D.painted) { ctx.strokeStyle = `rgba(255, 234, 204, ${a * 0.2})`; ctx.lineWidth = 1.5; ctx.stroke(); continue; }
         ctx.strokeStyle = `rgba(${wallC}, ${a * 0.22})`; ctx.lineWidth = 7; ctx.stroke();
         ctx.strokeStyle = `rgba(${wallC}, ${a * 0.95})`; ctx.lineWidth = 2; ctx.stroke();
       }
@@ -2579,7 +2580,7 @@
     for (const m of L.monsters) if (!m.dead && visX(m.x, m.y)) drawMonster(m);
 
     const Pj = (x, y) => ({ x: X(x), y: Y(y), s: PX }), rock = (x, y) => { const g = L.vgrid || L.grid, gx = Math.floor(x), gy = Math.floor(y); return gx < 0 || gy < 0 || gx >= L.w || gy >= L.h || !!g[gy * L.w + gx]; };
-    for (const ring of rings) window.EchoFeel.wave(ctx, Pj, ring, rock, { through: 0.38, max: ring.max || RING_MAX, rgb: BATS[ring.owner]?.rgb, lead: '244, 238, 226' });
+    for (const ring of rings) window.EchoFeel.wave(ctx, Pj, ring, rock, { through: 0.38, shake: (x, y) => { for (let k = 0; k < 2; k++) particles.push({ x: x + (Math.random() - 0.5) * 0.4, y, vx: (Math.random() - 0.5) * 0.5, vy: Math.random() * 0.8, g: 6, life: 0.6 + Math.random() * 0.4, rgb: '168, 146, 122', s: 3 }); }, max: ring.max || RING_MAX, rgb: BATS[ring.owner]?.rgb, lead: '244, 238, 226' });
     for (const b of bats) if (!b.ko) window.EchoFeel.trail('c' + b.i, b.x, b.y, b.vx, b.vy, b.rgb, b.dashT > 0 ? 1 : Math.max(0, (Math.hypot(b.vx, b.vy) - 3.6) / 5), clock * 16);
     window.EchoFeel.drawTrails(ctx, Pj);
     for (const p of particles) {
@@ -2610,10 +2611,16 @@
     // the creeping dark at the left edge, and the dark beyond the shared screen (not in Explore)
     if (!explore) {
       const lx = X(scroll.x);
-      const g = ctx.createLinearGradient(lx, 0, lx + PX * 1.6, 0);
-      g.addColorStop(0, 'rgba(255, 84, 104, 0.3)'); g.addColorStop(1, 'rgba(255, 84, 104, 0)');
-      ctx.fillStyle = g; ctx.fillRect(lx, 0, PX * 1.6, H);
-      if (lx > 0) { ctx.fillStyle = 'rgba(4, 3, 16, 0.75)'; ctx.fillRect(0, 0, lx, H); }
+      // a bank of dark smoke with a slow ragged front; a thin ember line marks where it bites
+      const front = (y, k, amp) => lx + PX * amp * (Math.sin(y / PX * 1.1 + clock * 0.9 + k * 2.1) * 0.55 + Math.sin(y / PX * 2.7 - clock * 1.4 + k) * 0.3);
+      for (let k = 0; k < 4; k++) {
+        ctx.fillStyle = `rgba(6, 4, 14, ${k ? 0.3 : 0.86})`;
+        ctx.beginPath(); ctx.moveTo(Math.min(0, lx - PX), -4);
+        for (let y = -4; y <= H + 12; y += 12) ctx.lineTo(front(y, k, k ? 0.32 : 0.1) + PX * (k ? 0.05 + 0.3 * k : -0.05), y);
+        ctx.lineTo(Math.min(0, lx - PX), H + 12); ctx.closePath(); ctx.fill();
+      }
+      ctx.strokeStyle = `rgba(226, 125, 110, ${0.34 + 0.1 * Math.sin(clock * 2)})`; ctx.lineWidth = 1.5;
+      ctx.beginPath(); for (let y = -4; y <= H + 12; y += 12) ctx.lineTo(front(y, 0, 0.1) - PX * 0.05, y); ctx.stroke();
       const rx = X(scroll.x + VIEW_W);
       if (rx < W) { ctx.fillStyle = 'rgba(4, 3, 16, 0.6)'; ctx.fillRect(rx, 0, W - rx, H); }
     }
@@ -3340,7 +3347,29 @@
     return Number.isFinite(n) ? `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}` : '143, 109, 255';
   };
 
+  let foes3d = false;
+  function foeViews() {
+    foes3d = !!window.EchoFoes?.ready; const out = [];
+    for (const m of L.monsters) {
+      const sx = X(m.x), sy = Y(m.y); if (m.dead || sx < -2 * PX || sx > W + 2 * PX || sy < -2 * PX || sy > H + 2 * PX) continue; const st = m.stun > 0, dn = downed(m), angry = ['tell', 'drop', 'swoop', 'leap', 'chase'].includes(m.st), a = Math.min(1, Math.max(m.lit, nearGlow(m.x, m.y) * 2.5, st || dn ? 0.75 : 0, angry ? 0.55 : 0, m.kind === 'ghost' ? 0.6 : 0));
+      const kind = m.kind === 'ghost' ? 'moth' : m.kind, e = { key: 'm' + m.id, kind, x: m.x, y: m.y, a, face: m.face || 1, awake: angry || m.kind === 'ghost' || (m.kind === 'owl' && m.st !== 'perch') || (m.kind === 'crawler' && a > 0.25), ko: dn, fade: dn && m.st !== 'fall' ? Math.max(0, 1 - Math.max(0, m.t - SPIDER_OUT) / SPIDER_FADE) : m.kind === 'ghost' ? 0.8 : 1 };
+      if (kind === 'spider') { e.front = true; e.clip = dn ? 'ko' : st ? 'hit' : m.st === 'tell' ? 'wake' : m.st === 'hang' ? 'hang' : 'drop'; }
+      else if (kind === 'owl') { e.front = m.st === 'perch'; e.clip = dn ? 'ko' : st ? 'hit' : m.st === 'perch' ? 'perch' : m.st === 'tell' ? 'tell' : m.st === 'swoop' ? 'swoop' : 'fly'; }
+      else if (kind === 'crawler') { e.clip = dn ? 'ko' : st ? 'hit' : m.st === 'tell' ? 'tell' : m.st === 'leap' ? 'leap' : 'walk'; }
+      else e.clip = st ? 'hit' : m.st === 'chase' ? 'chase' : 'drift';
+      out.push(e);
+    }
+    return out;
+  }
+  // over a modelled creature only the thread, the aim line and the warnings are drawn flat
+  function overMonster(m, x, y, stunned) {
+    if (m.kind === 'spider' && !downed(m)) { const a = Math.max(m.lit, nearGlow(m.x, m.y) * 2.5); if (a > 0.02) { ctx.strokeStyle = `rgba(220, 230, 255, ${Math.min(1, a) * 0.5})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, Y(m.hy - 0.45)); ctx.lineTo(x, y - PX * 0.2); ctx.stroke(); } }
+    if (m.kind === 'owl' && m.st === 'tell' && !stunned) { const k = 1 - Math.max(0, m.t) / (0.8 * D.tell); for (let j = 1; j < 9; j++) { const d = j / 8 * 7 * PX * (0.4 + 0.6 * k); ctx.fillStyle = `rgba(244, 238, 226, ${(0.15 + 0.45 * k) * (1 - j / 10)})`; ctx.beginPath(); ctx.arc(x + m.ax * d, y + m.ay * d, Math.max(1, PX * 0.035), 0, 7); ctx.fill(); } }
+    if (stunned || (downed(m) && m.st !== 'fall')) window.EchoFeel.daze(ctx, x, y - PX * 0.32, PX * 0.8, clock + m.id, 0.9);
+    else if (m.st === 'tell') alarm(x, y + (m.kind === 'spider' ? 0.6 : -0.75) * PX);
+  }
   function drawMonster(m) {
+    if (foes3d && !drawingKo) { overMonster(m, X(m.x), Y(m.y), m.stun > 0); return; }
     const x = X(m.x), y = Y(m.y), stunned = m.stun > 0;
     const angry = ['tell', 'drop', 'swoop', 'leap', 'chase'].includes(m.st);
     let a = Math.max(m.lit, nearGlow(m.x, m.y) * 2.5, stunned ? 0.75 : 0, angry ? 0.55 : 0);

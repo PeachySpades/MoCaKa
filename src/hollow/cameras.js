@@ -103,13 +103,27 @@ export class CameraRig {
       const back = look.clone().multiplyScalar(-1).add(new THREE.Vector3(0, bat.state === 'hang' ? -0.12 : 0.28, 0)).normalize();
       this.keepClear(pivot, 0.5);
       const room = Math.min(SKIN, -this.field.dist(pivot.x, pivot.y, pivot.z) - 0.06);
+      // something close behind? swing the boom round it to the side with the most room, rather than
+      // closing up on Moka's back
+      const right_ = new THREE.Vector3().crossVectors(look, UP).normalize(), up_ = new THREE.Vector3().crossVectors(right_, look).normalize();
+      const reach = (yaw, tilt) => { const d = back.clone().applyAxisAngle(up_, yaw).applyAxisAngle(right_, tilt), h = this.field.raycast(pivot, d, 4.6, Math.max(0, room)); return h < 0 ? 4.6 : h; };
+      const sw = this.swing ||= { y: 0, t: 0, wy: 0, wt: 0, n: 0 };
+      if (--sw.n <= 0) {
+        sw.n = 4; let best = reach(0, 0) + 0.5, wy = 0, wt = 0;
+        if (best < 3.4) for (const [y, t] of [[0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35], [0.7, 0], [-0.7, 0], [0.5, -0.4], [-0.5, -0.4], [0.5, 0.4], [-0.5, 0.4], [0, 0.75], [0, -0.75], [1.05, 0], [-1.05, 0]]) {
+          const v = Math.min(3.6, reach(y, t)) - 0.9 * Math.hypot(y, t) - 0.35 * Math.hypot(y - sw.wy, t - sw.wt); if (v > best) { best = v; wy = y; wt = t; }
+        }
+        sw.wy = wy; sw.wt = wt;
+      }
+      sw.y += (sw.wy - sw.y) * Math.min(1, dt * 5); sw.t += (sw.wt - sw.t) * Math.min(1, dt * 5);
+      back.applyAxisAngle(up_, sw.y).applyAxisAngle(right_, sw.t);
       const hit = this.field.raycast(pivot, back, 4.6, Math.max(0, room));
       const want = hit < 0 ? 4.6 : Math.max(0.35, hit);
       // pull in at once (never lag into the rock), ease back out
       this.arm = want < this.arm ? want : this.arm + (want - this.arm) * Math.min(1, dt * 2.5);
       pos.copy(pivot).addScaledVector(back, this.arm);
       this.keepClear(pos, SKIN);
-      target.copy(pivot).addScaledVector(look, 6);
+      target.copy(pivot).addScaledVector(look, 6 - 3.5 * Math.min(1, Math.hypot(sw.y, sw.t)));
       fov = this.settings.fov * 0.92 + Math.min(10, bat.speed * 0.6) * this.settings.motion;
       roll = bat.roll * 0.18 * this.settings.motion;
     } else if (this.mode === 'first') {
