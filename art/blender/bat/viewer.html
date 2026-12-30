@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- Check page for the Moka v2 export: loads assets/moka/moka2*.glb with the game's three.js and poses clips.
+     Open from the repo root (any static server): /art/blender/bat/viewer.html?lod=1&clip=hover&t=0.3 -->
+<html><head><meta charset="utf-8"><title>Moka v2 glb check</title>
+<style>html,body{margin:0;background:#1d2733;color:#cfd8e3;font:12px sans-serif}#info{position:fixed;left:8px;top:6px}</style>
+<script type="importmap">{ "imports": { "three": "../../../src/vendor/three-module/three.module.min.js", "three/addons/": "../../../src/vendor/three-module/addons/" } }</script>
+</head><body><div id="info"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 1200), H = +(q.get('h') || 800);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1d2733);
+scene.add(new THREE.HemisphereLight(0xb8c4ff, 0x302438, 1.4)); const d = new THREE.DirectionalLight(0xffe2c8, 2.2); d.position.set(-2, 3, 4); scene.add(d);
+const url = q.get('lod') === '1' ? '../../../assets/moka/moka2_lod1.glb' : '../../../assets/moka/moka2.glb';
+const clips = (q.get('clips') || 'hover:0.1,bite_lunge:0.17,echo_attack:0.25,hit_heavy:0.1,hang:0.5,dodge_L:0.2').split(',').map(s => s.split(':'));
+const gltf = await new GLTFLoader().loadAsync(url);
+const cols = 3, rows = Math.ceil(clips.length / cols), cw = W / cols, ch = H / rows;
+const cam = new THREE.PerspectiveCamera(30, cw / ch, 0.1, 50); cam.position.set(-1.6, 0.6, 3.6); cam.lookAt(0, 0.05, 0);
+r.setScissorTest(true); const stats = { clips: gltf.animations.length, names: gltf.animations.map(a => a.name) };
+const { clone } = await import('three/addons/utils/SkeletonUtils.js');
+clips.forEach(([name, t], i) => {
+  const m = clone(gltf.scene); const s = new THREE.Scene(); s.add(m); s.add(scene.children[0].clone(), scene.children[1].clone()); s.background = scene.background;
+  const mix = new THREE.AnimationMixer(m); const c = gltf.animations.find(a => a.name === name);
+  if (c) { mix.clipAction(c).play(); mix.setTime(+t); } else stats['missing_' + name] = true;
+  const x = (i % cols) * cw, y = H - (Math.floor(i / cols) + 1) * ch;
+  r.setViewport(x, y, cw, ch); r.setScissor(x, y, cw, ch); r.render(s, cam);
+});
+let tris = 0; gltf.scene.traverse(o => { if (o.isMesh) tris += o.geometry.index.count / 3; });
+stats.tris = tris; document.getElementById('info').textContent = JSON.stringify({ url, tris, clips: stats.clips });
+window.__done = stats;
+</script></body></html>

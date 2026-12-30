@@ -1,0 +1,277 @@
+{
+ "fps": 30,
+ "units": "metres, glTF Y-up, faces +Z (Blender -Y)",
+ "origin": "body centre in flight; hang/perch soles 0.37 from origin",
+ "wingspan": 1.62,
+ "scale_vs_old_moka_glb": 1.24,
+ "tris": {
+  "lod0": 13873,
+  "lod1": 3450
+ },
+ "joints": 47,
+ "additive_from_neutral": [
+  "squeak",
+  "call",
+  "bite",
+  "surprise",
+  "grab"
+ ],
+ "clips": {
+  "hover": {
+   "frames": 27,
+   "loop": true,
+   "contact": null
+  },
+  "fly_slow": {
+   "frames": 30,
+   "loop": true,
+   "contact": null
+  },
+  "fly_fast": {
+   "frames": 28,
+   "loop": true,
+   "contact": null
+  },
+  "glide": {
+   "frames": 60,
+   "loop": true,
+   "contact": null
+  },
+  "dive": {
+   "frames": 30,
+   "loop": true,
+   "contact": null
+  },
+  "brake": {
+   "frames": 24,
+   "loop": true,
+   "contact": null
+  },
+  "bank_L": {
+   "frames": 30,
+   "loop": true,
+   "contact": null
+  },
+  "bank_R": {
+   "frames": 30,
+   "loop": true,
+   "contact": null
+  },
+  "hang": {
+   "frames": 90,
+   "loop": true,
+   "contact": null
+  },
+  "perch": {
+   "frames": 90,
+   "loop": true,
+   "contact": null
+  },
+  "sleep": {
+   "frames": 120,
+   "loop": true,
+   "contact": null
+  },
+  "victory_loop": {
+   "frames": 40,
+   "loop": true,
+   "contact": null
+  },
+  "defeat_loop": {
+   "frames": 60,
+   "loop": true,
+   "contact": null
+  },
+  "takeoff": {
+   "frames": 24,
+   "loop": false,
+   "contact": 7
+  },
+  "land": {
+   "frames": 24,
+   "loop": false,
+   "contact": 9
+  },
+  "hang_grab": {
+   "frames": 20,
+   "loop": false,
+   "contact": null
+  },
+  "grab": {
+   "frames": 18,
+   "loop": false,
+   "contact": 7
+  },
+  "squeak": {
+   "frames": 14,
+   "loop": false,
+   "contact": null
+  },
+  "call": {
+   "frames": 30,
+   "loop": false,
+   "contact": null
+  },
+  "bite": {
+   "frames": 16,
+   "loop": false,
+   "contact": 6
+  },
+  "hit": {
+   "frames": 18,
+   "loop": false,
+   "contact": null
+  },
+  "surprise": {
+   "frames": 20,
+   "loop": false,
+   "contact": null
+  },
+  "boost": {
+   "frames": 22,
+   "loop": false,
+   "contact": null
+  },
+  "victory": {
+   "frames": 45,
+   "loop": false,
+   "contact": null
+  },
+  "defeat": {
+   "frames": 50,
+   "loop": false,
+   "contact": null
+  },
+  "bite_lunge": {
+   "frames": 18,
+   "loop": false,
+   "contact": 5
+  },
+  "dash": {
+   "frames": 15,
+   "loop": false,
+   "contact": 5
+  },
+  "echo_attack": {
+   "frames": 21,
+   "loop": false,
+   "contact": 7
+  },
+  "grab_hold": {
+   "frames": 24,
+   "loop": true,
+   "contact": null
+  },
+  "grabbed": {
+   "frames": 24,
+   "loop": true,
+   "contact": null
+  },
+  "escape": {
+   "frames": 18,
+   "loop": false,
+   "contact": 3
+  },
+  "dodge_L": {
+   "frames": 14,
+   "loop": false,
+   "contact": null
+  },
+  "dodge_R": {
+   "frames": 14,
+   "loop": false,
+   "contact": null
+  },
+  "dodge_back": {
+   "frames": 14,
+   "loop": false,
+   "contact": null
+  },
+  "hit_front": {
+   "frames": 15,
+   "loop": false,
+   "contact": 1
+  },
+  "hit_back": {
+   "frames": 15,
+   "loop": false,
+   "contact": 1
+  },
+  "hit_L": {
+   "frames": 15,
+   "loop": false,
+   "contact": 1
+  },
+  "hit_R": {
+   "frames": 15,
+   "loop": false,
+   "contact": 1
+  },
+  "hit_heavy": {
+   "frames": 24,
+   "loop": false,
+   "contact": 1
+  },
+  "bump": {
+   "frames": 11,
+   "loop": false,
+   "contact": 1
+  },
+  "stunned": {
+   "frames": 60,
+   "loop": true,
+   "contact": null
+  },
+  "tumble": {
+   "frames": 18,
+   "loop": true,
+   "contact": null
+  },
+  "recover": {
+   "frames": 21,
+   "loop": false,
+   "contact": 6
+  },
+  "ko": {
+   "frames": 30,
+   "loop": false,
+   "contact": 1
+  },
+  "clash": {
+   "frames": 12,
+   "loop": false,
+   "contact": 3
+  },
+  "celebrate": {
+   "frames": 45,
+   "loop": false,
+   "contact": null,
+   "alias_of": "victory"
+  }
+ },
+ "bones": {
+  "head": "head",
+  "earL": "ear1.L",
+  "earR": "ear1.R",
+  "earTipL": "ear3.L",
+  "earTipR": "ear3.R",
+  "wingL": "upper.L",
+  "wingR": "upper.R",
+  "handL": "f3a.L",
+  "handR": "f3a.R",
+  "jaw": "mouth",
+  "chest": "chest",
+  "footL": "foot.L",
+  "footR": "foot.R"
+ },
+ "materials": [
+  "fur",
+  "membrane",
+  "eye",
+  "gloss",
+  "mark",
+  "mouth",
+  "teeth",
+  "nose"
+ ]
+}
